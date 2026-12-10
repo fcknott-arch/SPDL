@@ -1,5 +1,5 @@
 {
- "gen": "2026-12-08T21:56:23.971443+00:00",
+ "gen": "2026-12-10T00:53:29.856541+00:00",
  "players": "ok",
- "ktc": "failed: RuntimeError: KTC ktc-players block not found (354477 bytes)"
+ "ktc": "failed: RuntimeError: KTC ktc-players block not found (353996 bytes)"
 }
