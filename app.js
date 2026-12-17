@@ -343,7 +343,7 @@ function growTree(o,got,ts0){ // follow what a team received as it keeps flippin
   const X=ledgerIndex(), leaves={}, chain=new Set(); const q=got.map(a=>[a,1,ts0,0]);
   while(q.length){ const [a,w,after,d]=q.shift(); const pp=a.startsWith('k:')?LEDGER.pickPlayer[a]:null, ids=pp?[a,'p:'+pp]:[a];
     let nx=null; ids.forEach(id=>(X.gave[o+'|'+id]||[]).forEach(([t,i])=>{ if(t>after&&(!nx||t<nx[0])) nx=[t,i]; }));
-    if(nx&&d<15&&w>=.03){ const [t,i]=nx; chain.add(t); const side=LEDGER.trades[i][2].find(x=>x[0]===o); const vs=side[2].map(g=>Math.max(1,tsVal(g,t))), tot=vs.reduce((x,y)=>x+y,0);
+    if(nx&&d<15&&w>=.03){ const [t,i]=nx; if(w>=.2) chain.add(t); const side=LEDGER.trades[i][2].find(x=>x[0]===o); const vs=side[2].map(g=>Math.max(1,tsVal(g,t))), tot=vs.reduce((x,y)=>x+y,0);
       const me=side[2].findIndex(g=>ids.includes(g)), share=me<0?1/side[2].length:vs[me]/tot; side[1].forEach(r=>q.push([r,w*share,t,d+1])); continue; }
     const id=pp?'p:'+pp:a, held=holds(o,id)||holds(o,a); const k=held?id:a; const L=leaves[k]=leaves[k]||{a:k,w:0,held}; L.w+=w; }
   const ls=Object.values(leaves).map(l=>({...l,v:l.held?l.w*curVal(l.a):0})).sort((x,y)=>y.v-x.v);
@@ -352,7 +352,7 @@ function allTrees(){ const X=ledgerIndex(); if(!X) return []; if(X.trees) return
   X.trees=LEDGER.trades.flatMap(t=>t[2].filter(sd=>sd[0]<N&&sd[1].length).map(sd=>growTree(sd[0],sd[1],t[0]))).filter(tr=>tr.chain.length>=1); return X.trees; }
 function treeHTML(tr,open){ const top=tr.leaves.filter(l=>l.held&&l.v>=50).slice(0,6), gone=tr.leaves.filter(l=>!l.held);
   const d=new Date(tr.ts*1000).toLocaleDateString('en-US',{month:'short',year:'numeric'});
-  return `<details class="tree" ${open?'open':''}><summary><span class="badge">${abbr(tr.o)}</span> <b>${esc(short(tr.o))}</b> <span class="muted">got</span> ${esc(tr.got.map(aShort).join(', '))} <span class="muted">· ${d} · ${tr.chain.length} flip${tr.chain.length===1?'':'s'} later</span><span class="tv">${f0(tr.now)} <small>KTC now</small></span></summary>
+  return `<details class="tree" ${open?'open':''}><summary><span class="badge">${abbr(tr.o)}</span> <b>${esc(short(tr.o))}</b> <span class="muted">got</span> ${esc(tr.got.slice(0,3).map(aShort).join(', '))}${tr.got.length>3?` <span class="muted">+${tr.got.length-3} more</span>`:''} <span class="muted">· ${d} · ${tr.chain.length} flip${tr.chain.length===1?'':'s'} later</span><span class="tv">${f0(tr.now)} <small>KTC now</small></span></summary>
     <div class="tree-body"><div class="note">Worth about ${f0(tr.start)} when acquired. Share of each piece below is the part of the original deal it traces back to, split by KTC value at each trade.</div>
     ${top.length?`<div class="leaves">${top.map(l=>`<span class="chip">${esc(aShort(l.a))} <span class="muted">${l.w<.995?Math.round(l.w*100)+'% · ':''}${f0(l.v)}</span></span>`).join("")}</div>`:'<div class="note">Nothing left on the roster. All of it got flipped, cut or retired.</div>'}
     ${gone.length?`<div class="note" style="margin-top:4px">Gone along the way: ${esc(gone.slice(0,8).map(l=>aShort(l.a)).join(', '))}${gone.length>8?` and ${gone.length-8} more`:''}</div>`:''}
@@ -440,7 +440,7 @@ function teamLedgerHTML(o,sec,st){ if(!LEDGER) return ''; const og=origins(o), d
   const drafted=dr.length?`<div class="stats">${st(dr.length,'Rookie picks made')}${st(f0(dr.reduce((x,d)=>x+d.v,0)),'KTC of draftees today')}${st(dr.filter(d=>d.held).length,'Still on the roster')}</div>
     <div class="tw" style="margin-top:10px"><table><thead><tr><th>Year</th><th>Pick</th><th>Player</th><th class="r">KTC now</th><th></th></tr></thead><tbody>${hits.slice(0,8).map(d=>`<tr><td class="num">${d.y}</td><td class="num">${pickLabel(d.r,d.no)}</td><td><b>${esc(d.n)}</b> <span class="muted">${d.pos}</span></td><td class="r num">${f0(d.v)}</td><td>${d.held?'':'<span class="muted" style="font-size:12px">gone</span>'}</td></tr>`).join("")}</tbody></table></div>
     ${bust?`<p class="note" style="margin:8px 0 0"><b>Biggest miss:</b> ${esc(bust.n)} at ${pickLabel(bust.r,bust.no)} in ${bust.y} (worth ${f0(bust.v)} now).${stealP&&stealP.v>2500?` <b>Best late pick:</b> ${esc(stealP.n)} at ${pickLabel(stealP.r,stealP.no)} in ${stealP.y}.`:''}</p>`:''}`:'<p class="note">No rookie picks made.</p>';
-  const tb=[...trees].filter(t=>t.chain.length>=1).sort((a,b)=>b.now-a.now).slice(0,3);
+  const tb=uniqTrees([...trees].filter(t=>t.chain.length>=1).sort((a,b)=>b.now-a.now),3);
   return `<div class="grid2">${sec('How this roster was built',built+'<p class="note" style="margin:8px 0 0">Share of current KTC value by how each player arrived.</p>')}${sec('Rookie draft results',drafted)}</div>
   ${tb.length?sec('Best trade trees',tb.map((t,i)=>treeHTML(t,i===0)).join("")):''}`; }
 function rosterTop(o){ if(!(KTCV&&PLAYERS&&S.rosters)) return []; return (S.rosters[o]||[]).map(id=>{ const p=PLAYERS[id]; if(!p||!['QB','RB','WR','TE'].includes(p[1])) return null; const k=KTCV.byName[norm(p[0])]; return [p[0],p[1],k?Math.floor(k[1]):p[3],k?k[0]:0]; }).filter(Boolean).sort((a,b)=>b[3]-a[3]).slice(0,10); }
@@ -542,8 +542,9 @@ function tradeMatches(t){
   if(TF.q){ const q=TF.q.toLowerCase(); if(!items.some(it=>it.toLowerCase().includes(q))&&!t[3].some(s=>NAME(s[0]).toLowerCase().includes(q)||HANDLE(s[0]).toLowerCase().includes(q))) return false; }
   return true; }
 const gap=t=>{const n=tradeNet(t); return Math.max(...n);};
+function uniqTrees(list,n){ const seen=new Set(), out=[]; for(const t of list){ const k=t.leaves.filter(l=>l.held).map(l=>l.a).sort().join('|')||('x'+t.ts+t.o); if(seen.has(k)) continue; seen.add(k); out.push(t); if(out.length>=n) break; } return out; }
 function treesCard(){ const T=allTrees(); if(!T.length) return ''; const flipped=T.filter(t=>t.chain.length>=2);
-  const best=[...flipped].sort((a,b)=>b.now-a.now).slice(0,5), long=[...T].sort((a,b)=>b.chain.length-a.chain.length||b.now-a.now).slice(0,3), dust=[...flipped].filter(t=>t.start>3000).sort((a,b)=>(a.now/a.start)-(b.now/b.start)).slice(0,3);
+  const best=uniqTrees([...flipped].sort((a,b)=>b.now-a.now),5), long=uniqTrees([...T].sort((a,b)=>b.chain.length-a.chain.length||b.now-a.now),3), dust=uniqTrees([...flipped].filter(t=>t.start>3000).sort((a,b)=>(a.now/a.start)-(b.now/b.start)),3);
   return `<div class="card"><h3>Trade trees</h3><p class="note" style="margin:4px 0 10px">What a team got in one deal, followed through every later trade where they flipped it. Draft picks turn into the player taken. Open one to see each step.</p>
   <h4 style="margin:8px 0 4px">Grew into the most</h4>${best.map(t=>treeHTML(t)).join("")}
   <h4 style="margin:14px 0 4px">Longest chains</h4>${long.map(t=>treeHTML(t)).join("")}
