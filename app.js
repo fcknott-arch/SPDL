@@ -222,8 +222,8 @@ function bar(p,cls){const on=p>=0.7&&cls!=='amber';return `<span class="pct ${cl
 function lockTime(w){ return S.locks[w]||Infinity; }
 
 /* ---------------- tabs ---------------- */
-const TABS=[["home","Home"],["offseason","Offseason"],["week","This Week"],["odds","Playoff Odds"],["luck","Luck & Lineups"],["trades","Trade Ledger"],["dynasty","Power Rankings"],["future","Next 4 Years"],["history","League Story"],["drafts","Drafts"],["whatif","What Ifs"],["pickem","Pick'em"],["polls","Polls"],["block","Trade Block"],["commish","Commish"]];
-const GROUPS=[["home","Home",["home"]],["league","League",["week","odds","offseason","luck"]],["teams","Teams",["dynasty","future"]],["trades","Trades",["trades"]],["history","History",["history","drafts","whatif"]],["club","Clubhouse",["pickem","polls","block","commish"]]];
+const TABS=[["home","Home"],["teams","All Teams"],["team","Team"],["offseason","Offseason"],["week","This Week"],["odds","Playoff Odds"],["luck","Luck & Lineups"],["trades","Trade Ledger"],["dynasty","Power Rankings"],["future","Next 4 Years"],["history","League Story"],["drafts","Drafts"],["whatif","What Ifs"],["pickem","Pick'em"],["polls","Polls"],["block","Trade Block"],["commish","Commish"]];
+const GROUPS=[["home","Home",["home"]],["league","League",["week","odds","offseason","luck"]],["teams","Teams",["teams","team","dynasty","future"]],["trades","Trades",["trades"]],["history","History",["history","drafts","whatif"]],["club","Clubhouse",["pickem","polls","block","commish"]]];
 const R={};
 const SEASON_ONLY=new Set(["week","odds","pickem"]), OFF_ONLY=new Set(["offseason"]);
 function modePref(){ try{ return localStorage.getItem('spdl_mode')||'auto'; }catch(e){ return 'auto'; } }
@@ -233,10 +233,11 @@ const visible=id=>mode()==='off'?!SEASON_ONLY.has(id):!OFF_ONLY.has(id);
 const leaves=g=>GROUPS.find(x=>x[0]===g)[2].filter(visible);
 const groupOf=id=>(GROUPS.find(x=>x[2].includes(id))||GROUPS[0])[0];
 const label=id=>(TABS.find(t=>t[0]===id)||[id,id])[1];
-function current(){ const h=(location.hash||"").slice(1); if(TABS.some(t=>t[0]===h)) return h; if(GROUPS.some(g=>g[0]===h)) return leaves(h)[0]||"home"; return "home"; }
+let TEAM_SEL=0;
+function current(){ const h=(location.hash||"").slice(1); const tm=/^team-(\d+)$/.exec(h); if(tm){ TEAM_SEL=+tm[1]; return 'team'; } if(TABS.some(t=>t[0]===h)) return h; if(GROUPS.some(g=>g[0]===h)) return leaves(h)[0]||"home"; return "home"; }
 function renderNav(){ const g=groupOf(current()), picks=NEXTW&&Date.now()<lockTime(NEXTW)&&visible('pickem');
   $('tabs').innerHTML=GROUPS.map(([id,l])=>`<a href="#${leaves(id)[0]||id}" ${id===g?'aria-current="page"':''}>${l}${id==='club'&&picks?'<span class="dot" title="Pick\'em is open"></span>':''}</a>`).join(""); }
-function subNav(cur){ const ls=leaves(groupOf(cur)); if(ls.length<2) return ''; return `<nav class="subnav" aria-label="${esc(GROUPS.find(x=>x[0]===groupOf(cur))[1])}">${ls.map(id=>`<a href="#${id}" ${id===cur?'aria-current="page"':''}>${label(id)}</a>`).join("")}</nav>`; }
+function subNav(cur){ const ls=leaves(groupOf(cur)).filter(x=>x!=='team'); if(ls.length<2) return ''; return `<nav class="subnav" aria-label="${esc(GROUPS.find(x=>x[0]===groupOf(cur))[1])}">${ls.map(id=>`<a href="#${id}" ${id===cur||(cur==='team'&&id==='teams')?'aria-current="page"':''}>${label(id)}</a>`).join("")}</nav>`; }
 function show(){ if(!S) return; renderNav(); renderMode(); const cur=current(); const m=$('main'); m.innerHTML=`${subNav(cur)}<section class="panel" id="p-${cur}"></section>`; try{ R[cur]($('p-'+cur)); }catch(e){ console.error(e); m.innerHTML=`<div class="notice">Something went wrong drawing this page. Reload to try again.</div>`; } }
 window.addEventListener('hashchange',()=>{show(); window.scrollTo({top:0});});
 function renderMode(){ const el=$('modesw'); if(!el) return; const p=modePref(), a=autoMode();
@@ -304,6 +305,75 @@ R.home=function(el){ const off=mode()==='off', rec=SEA.rec; const stories=storyl
   el.innerHTML=`<div class="h-row"><div><div class="kicker">${off?`${C.season+1} offseason`:`${C.season} · ${NEXTW?'Week '+NEXTW:'Playoffs'}`}</div><h2>The Feed</h2></div></div>
   <div class="feed">${stories.map(x=>`<article class="story"><div class="tag">${esc(x.tag)}</div><h4>${x.head}</h4><p>${x.sub}</p>${x.extra}</article>`).join("")}</div>
   ${snap}`; };
+
+/* ---------------- TEAMS ---------------- */
+function teamFacts(o){ const cur=o<N, T=[...Array(N).keys()];
+  const trades=TRADES.map(t=>{ const i=t[3].findIndex(s=>s[0]===o); return i<0?null:{t,net:tradeNet(t)[i],got:t[3][i][2],gave:t[3].filter((_,j)=>j!==i).map(x=>x[2]).join('; ')}; }).filter(Boolean);
+  const net=trades.reduce((a,x)=>a+x.net,0), won=trades.filter(x=>x.net>0).length;
+  const partners={}; trades.forEach(x=>{ if(x.t[3].length!==2) return; const other=x.t[3].find(s=>s[0]!==o)[0]; const p=partners[other]=partners[other]||{n:0,d:0}; p.n++; p.d+=x.net; });
+  const allNet=T.map(t=>TRADES.reduce((a,tr)=>{ const i=tr[3].findIndex(s=>s[0]===t); return i<0?a:a+tradeNet(tr)[i]; },0)), netRank=[...T].sort((a,b)=>allNet[b]-allNet[a]).indexOf(o)+1;
+  const cnt=T.map(t=>TRADES.filter(tr=>tr[3].some(s=>s[0]===t)).length), cntRank=[...T].sort((a,b)=>cnt[b]-cnt[a]).indexOf(o)+1;
+  const eff=T.map(t=>AT[t].opt?AT[t].pts/AT[t].opt:0), effRank=[...T].sort((a,b)=>eff[b]-eff[a]).indexOf(o)+1;
+  const rec=SEA.rec, games=t=>rec[t].w+rec[t].l+rec[t].t, apx=t=>{ const ap=rec[t].ap; return ap[0]+ap[1]?ap[0]/(ap[0]+ap[1])*games(t):0; };
+  const luck=T.map(t=>rec[t].w+rec[t].t/2-apx(t)), luckRank=[...T].sort((a,b)=>luck[b]-luck[a]).indexOf(o)+1;
+  const bench=T.map(t=>rec[t].opt-rec[t].act), benchRank=[...T].sort((a,b)=>bench[b]-bench[a]).indexOf(o)+1;
+  const paRank=[...T].sort((a,b)=>rec[b].pa-rec[a].pa).indexOf(o)+1;
+  const h2h=S.owners.map((_,j)=>j).filter(j=>j!==o&&H2H[o]&&H2H[o][j]&&(H2H[o][j][0]+H2H[o][j][1])>0).map(j=>({j,w:H2H[o][j][0],l:H2H[o][j][1]}));
+  const owns=[...h2h].filter(x=>x.w+x.l>=4).sort((a,b)=>(b.w-b.l)-(a.w-a.l)||b.w-a.w)[0], ownedBy=[...h2h].filter(x=>x.w+x.l>=4).sort((a,b)=>(a.w-a.l)-(b.w-b.l)||b.l-a.l)[0];
+  const seasons=[...S.hist].sort((a,b)=>a.s-b.s).map(h=>{ const st=h.st.find(r=>+r[0]===o); if(!st) return null; const order=[...h.st].sort((a,b)=>b[1]-a[1]||b[3]-a[3]); const rk=order.findIndex(r=>+r[0]===o)+1;
+    const po=(h.po||[]).map(Number), fin=+h.champ===o&&h.champ!=null?'Champion':+h.ru===o&&h.ru!=null?'Runner-up':+h.third===o&&h.third!=null?'Third':po.includes(o)?'Playoffs':(+h.s===C.season&&!+h.done&&!S.champ&&BASE&&cur&&BASE[o].po>0.01)?'In the hunt':'Missed';
+    return {s:+h.s,w:st[1],l:st[2],pf:st[3],rk,fin,n:h.st.length}; }).filter(Boolean);
+  const grade=DR&&DR.grades?DR.grades.find(g=>g[0]===o):null;
+  const quotes=trades.flatMap(x=>(LORE&&LORE.tradeChat&&LORE.tradeChat[String(x.t[2])])||[]).slice(0,3);
+  return {trades,net,won,partners,netRank,cnt:cnt[o],cntRank,eff:eff[o],effRank,luck:luck[o],luckRank,bench:bench[o],benchRank,paRank,h2h,owns,ownedBy,seasons,grade,quotes}; }
+function verdict(o,f){ const w=windowOf(o), k=KT[o], at=AT[o], sd=o+C.season; const bits=[];
+  bits.push({Contend:`Built to win now and later. Annoyingly well run.`,'All-in':`Pushed every chip in for a title run. The bill comes due eventually.`,Bubble:`Stuck in the middle: not good enough to win, not bad enough to rebuild.`,Retool:`Good roster, bad season. A couple of moves from scary.`,Rebuild:`Cooked. The future is the only thing left to sell.`}[w]);
+  if(f.netRank===1) bits.push(`Best trader in the league, so stop sending them offers.`); else if(f.netRank>=9) bits.push(pick([`Bleeds value in trades like it's a hobby.`,`Every trade they make is a charity donation.`],sd));
+  if(f.effRank>=9) bits.push(`Sets lineups like they're picking names out of a hat.`); else if(f.effRank===1) bits.push(`Never leaves points on the bench, which is somehow annoying.`);
+  if(at&&at.titles===0&&at.seasons>=4) bits.push(pick([`Still no ring.`,`${at.seasons} seasons, zero titles.`],sd)); else if(at&&at.titles>=2) bits.push(`${at.titles} titles. Act accordingly.`);
+  return bits.slice(0,3).join(' '); }
+R.teams=function(el){ const off=mode()==='off', rec=SEA.rec;
+  el.innerHTML=`<div class="h-row"><div><div class="kicker">Scouting reports</div><h2>Teams</h2></div></div>
+  <div class="tgrid">${[...Array(N).keys()].sort((a,b)=>KT[a].rank-KT[b].rank).map(o=>{ const at=AT[o]; return `<a class="tcard" href="#team-${o}">
+    <div class="h-row" style="align-items:flex-start"><span class="tshort"><span class="badge">${abbr(o)}</span><span style="display:grid"><b>${esc(NAME(o))}</b><small class="muted">${esc(HANDLE(o))}</small></span></span>${pillOf(windowOf(o))}</div>
+    <div class="tmini"><div><b>${rec[o].w}-${rec[o].l}</b><span>${C.season}</span></div><div><b>${KT[o].rank}</b><span>Dynasty rank</span></div><div><b>${at?at.titles:0}</b><span>Titles</span></div></div></a>`; }).join("")}</div>`; };
+R.team=function(el){ const o=TEAM_SEL; if(!(o>=0&&o<S.owners.length)){ el.innerHTML='<div class="notice">No such team.</div>'; return; }
+  if(!DR){ j('data/drafts.json').then(d=>{DR=d; if(current()==='team') show();}).catch(()=>{DR={}}); }
+  const cur=o<N, f=teamFacts(o), at=AT[o], rec=cur?SEA.rec[o]:null, k=cur?KT[o]:null, rank=cur?STAND.indexOf(o)+1:null;
+  if(cur&&!FUT) setTimeout(()=>{ if(!FUT){ FUT=computeFuture(); if(current()==='team') show(); } },60);
+  const st=(v,l)=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`, sec=(t,b)=>`<div class="card"><h3 style="margin-bottom:10px">${t}</h3>${b}</div>`;
+  const tline=x=>x?`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="note">${new Date(x.t[2]*1000).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})} · <b class="${x.net>=0?'up':'down'}">${sgn(x.net)} KTC</b></div><div style="font-size:14px"><span class="muted">Got</span> ${esc(x.got||'—')}<br><span class="muted">Gave</span> ${esc(x.gave||'—')}</div><button class="btn sm" style="margin-top:6px" data-open-trade="${x.t[2]}">Open in ledger</button></div>`:'';
+  const best=[...f.trades].sort((a,b)=>b.net-a.net)[0], worst=[...f.trades].sort((a,b)=>a.net-b.net)[0];
+  const fu=FUT&&cur?FUT.teams.find(t=>t.o===o):null;
+  const finCls={Champion:'p-contend',['Runner-up']:'p-allin',Third:'p-bubble',Playoffs:'p-bubble','In the hunt':'p-bubble',Missed:'p-rebuild'};
+  el.innerHTML=`<div><a class="note" href="#teams">← All teams</a></div>
+  <div class="thero"><span class="badge big">${abbr(o)}</span><div><div class="kicker">${esc(HANDLE(o))}${cur?' · '+pillOf(windowOf(o)):' · former team'}</div><h2 style="margin:2px 0 6px">${esc(NAME(o))}</h2>${cur?`<p class="lead" style="margin:0">${esc(verdict(o,f))}</p>`:''}</div></div>
+  <div class="stats">${cur?st(`${rec.w}-${rec.l}${rec.t?'-'+rec.t:''}`,`${C.season} · ${ordinal(rank)}`)+st(f0(k.value),`Team value · ${ordinal(k.rank)}`):''}${at?st(`${at.w}-${at.l}`,'All-time record')+st(at.titles?'🏆'.repeat(at.titles):'0','Titles')+st(at.po,'Playoff trips'):''}${st(sgn(f.net),`Trade KTC · ${ordinal(f.netRank)}`)}</div>
+  <div class="grid2">
+  ${sec('Season by season',`<div class="tw"><table><thead><tr><th>Year</th><th class="r">Record</th><th class="r">PF</th><th class="r">Reg. finish</th><th>Result</th></tr></thead><tbody>${[...f.seasons].reverse().map(x=>`<tr><td class="num">${x.s}</td><td class="r num">${x.w}-${x.l}</td><td class="r num">${f0(x.pf)}</td><td class="r num">${ordinal(x.rk)}</td><td><span class="pill ${finCls[x.fin]||''}">${x.fin}</span></td></tr>`).join("")}</tbody></table></div>`)}
+  ${sec('Rivalries',`${f.owns?`<p style="margin:0 0 4px"><b>Owns:</b> ${esc(short(f.owns.j))} (${f.owns.w}-${f.owns.l})</p>`:''}${f.ownedBy&&f.ownedBy.l>f.ownedBy.w?`<p style="margin:0 0 10px"><b>Owned by:</b> ${esc(short(f.ownedBy.j))} (${f.ownedBy.w}-${f.ownedBy.l})</p>`:''}
+    <div class="tw"><table><thead><tr><th>Opponent</th><th class="r">W-L</th><th>Edge</th></tr></thead><tbody>${[...f.h2h].sort((a,b)=>(b.w-b.l)-(a.w-a.l)).map(x=>`<tr><td>${teamCell(x.j,null,true)}</td><td class="r num">${x.w}-${x.l}</td><td>${bar(x.w/(x.w+x.l),x.w>=x.l?'':'amber')}</td></tr>`).join("")}</tbody></table></div>`)}
+  </div>
+  <div class="grid2">
+  ${sec('Trading',`<div class="stats">${st(f.trades.length,`Trades · ${ordinal(f.cntRank)} most`)}${st(`${f.won}-${f.trades.length-f.won}`,'Won-lost')}${st(sgn(f.net),'Net KTC')}</div>
+    ${best&&best.net>0?`<h4 style="margin:12px 0 0">Best trade</h4>${tline(best)}`:''}${worst&&worst.net<0?`<h4 style="margin:12px 0 0">Worst trade</h4>${tline(worst)}`:''}
+    <h4 style="margin:12px 0 4px">By partner</h4><div class="tw"><table><thead><tr><th>Partner</th><th class="r">Trades</th><th class="r">Net KTC</th></tr></thead><tbody>${Object.entries(f.partners).sort((a,b)=>b[1].n-a[1].n).map(([j,p])=>`<tr><td>${teamCell(+j,null,true)}</td><td class="r num">${p.n}</td><td class="r num ${p.d>=0?'up':'down'}">${sgn(p.d)}</td></tr>`).join("")}</tbody></table></div>
+    <div style="margin-top:8px"><a href="#trades" data-tp-trades="${o}">Every ${esc(short(o))} trade →</a></div>`)}
+  <div style="display:grid;gap:16px">
+  ${cur?sec('Manager habits',`<div class="habits">
+    <div><b>${(f.eff*100).toFixed(1)}%</b><span>All-time lineup efficiency · ${ordinal(f.effRank)} of ${N}</span></div>
+    <div><b>${f0(f.bench)}</b><span>Points left on the bench in ${C.season} · ${ordinal(f.benchRank)} most</span></div>
+    <div><b>${f.luck>=0?'+':''}${f1(f.luck)}</b><span>Wins vs. what their scoring earned in ${C.season} · ${f.luckRank<=3?'lucky':f.luckRank>=8?'unlucky':'about fair'}</span></div>
+    <div><b>${ordinal(f.paRank)}</b><span>Most points scored against them in ${C.season}</span></div>
+    <div><b>${f.cnt}</b><span>Trades all-time · ${ordinal(f.cntRank)} most active</span></div></div>`):''}
+  ${f.grade?sec('Rookie drafting',`<div class="stats">${st(f.grade[4],'Draft grade')}${st(f.grade[3],'Hit rate')}${st(`${f.grade[2]} of ${f.grade[1]}`,'Hits')}</div><p class="note" style="margin:8px 0 0">${esc(f.grade[5])}</p><div style="margin-top:6px"><a class="note" href="#drafts">Draft history →</a></div>`):''}
+  ${f.quotes.length?sec('From the chat',f.quotes.map(q=>`<blockquote style="margin:6px 0;padding:6px 10px;border-left:3px solid var(--amber);background:var(--sunk);border-radius:4px">${esc(q)}</blockquote>`).join("")):''}
+  </div></div>
+  ${cur?`<div class="grid2">${sec('Roster core',`<div class="tw"><table><thead><tr><th>Player</th><th>Pos</th><th class="r">Age</th><th class="r">KTC</th></tr></thead><tbody>${rosterTop(o).map(p=>`<tr><td><b>${esc(p[0])}</b></td><td><span class="chip">${p[1]}</span></td><td class="r num">${p[2]||''}</td><td class="r num">${f0(p[3])}</td></tr>`).join("")}</tbody></table></div>
+    <div class="stats" style="margin-top:10px">${['QB','RB','WR','TE','PICK'].map(p=>st(ordinal(PR[p][o]),`${p==='PICK'?'Picks':p} room`)).join("")}</div>`)}
+    ${sec('Picks & outlook',`<div style="display:grid;gap:4px;font-size:14px">${Object.keys(S.fut).map(y=>`<div><span class="muted num">${y}</span> ${picksHeld(o,y)}</div>`).join("")}</div>
+    ${fu?`<h4 style="margin:14px 0 6px">Next ${FUT.yrs.length} years (simulated)</h4><div class="tw"><table><thead><tr><th>Year</th><th class="r">Avg finish</th><th class="r">Top 3</th><th class="r">Title</th></tr></thead><tbody>${FUT.yrs.map((y,i)=>`<tr><td class="num">${y}</td><td class="r num">${ordinal(Math.round(fu.avgRank[i]))}</td><td class="r num">${pctS(fu.top3[i])}</td><td class="r num">${pctS(fu.title[i])}</td></tr>`).join("")}</tbody></table></div><div style="margin-top:6px"><a class="note" href="#future">How this works →</a></div>`:'<p class="note">Simulating the next four years…</p>'}`)}</div>`:''}`; };
+function rosterTop(o){ if(!(KTCV&&PLAYERS&&S.rosters)) return []; return (S.rosters[o]||[]).map(id=>{ const p=PLAYERS[id]; if(!p||!['QB','RB','WR','TE'].includes(p[1])) return null; const k=KTCV.byName[norm(p[0])]; return [p[0],p[1],k?Math.floor(k[1]):p[3],k?k[0]:0]; }).filter(Boolean).sort((a,b)=>b[3]-a[3]).slice(0,10); }
 
 /* ---------------- OFFSEASON ---------------- */
 R.offseason=function(el){ const rec=SEA.rec, c=S.champ, ru=S.runner, f27=S.fut[C.season+1]||S.fut[String(C.season+1)], final=c!=null;
@@ -618,8 +688,10 @@ function openTeam(o){ if(!DR){ j('data/drafts.json').then(d=>{DR=d; if(document.
   const esc_=e=>{ if(e.key==='Escape') close(); }; document.addEventListener('keydown',esc_);
   bk.onclick=e=>{ if(e.target===bk||e.target.id==='tp-x') close(); const a=e.target.closest('[data-tp-trades]'); if(a){ TF={season:"all",team:a.dataset.tpTrades,pos:"all",fmt:"all",sort:"new",q:"",n:30}; close(); if(current()==='trades') show(); } };
   bk.querySelector('#tp-x').focus(); }
-document.addEventListener('click',e=>{ const t=e.target.closest('#main .team[data-o]'); if(!t||e.target.closest('button,a,.wif,label')) return; openTeam(+t.dataset.o); });
-document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('#main .team[data-o]')){ e.preventDefault(); openTeam(+e.target.dataset.o); } });
+const goTeam=o=>{ location.hash='team-'+o; };
+document.addEventListener('click',e=>{ const a=e.target.closest('#main [data-tp-trades]'); if(!a) return; TF={season:"all",team:a.dataset.tpTrades,pos:"all",fmt:"all",sort:"new",q:"",n:30}; });
+document.addEventListener('click',e=>{ const t=e.target.closest('#main .team[data-o]'); if(!t||e.target.closest('button,a,.wif,label')) return; goTeam(+t.dataset.o); });
+document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('#main .team[data-o]')){ e.preventDefault(); goTeam(+e.target.dataset.o); } });
 
 /* ---------------- LEAGUE TIMELINE (History tab) ---------------- */
 let TLF='all';
