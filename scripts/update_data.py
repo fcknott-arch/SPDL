@@ -20,13 +20,23 @@ def players():
     (OUT / "players.json").write_text(json.dumps({"gen": now, "players": out}, separators=(",", ":")))
     print("players:", len(out))
 
-def ktc():
+def ktc_pool():
+    """KTC's full ranking list (players and rookie picks). Since Dec 2026 the rankings page loads it from
+    /dynasty-rankings/player-pool; older pages embedded it in <script id="ktc-players">."""
+    try:
+        arr = json.loads(get("https://keeptradecut.com/dynasty-rankings/player-pool?sr=2"))
+        if isinstance(arr, list) and len(arr) > 200:
+            return arr
+    except Exception as e:
+        print("player-pool failed:", e, file=sys.stderr)
     html = get("https://keeptradecut.com/dynasty-rankings?page=0&filters=QB|WR|RB|TE|RDP&format=2")
-    # The full list lives in <script id="ktc-players" type="application/json">…</script>.
     m = re.search(r'id=["\']ktc-players["\'][^>]*>(.*?)</script>', html, re.S)
     if not m:
-        raise RuntimeError(f"KTC ktc-players block not found ({len(html)} bytes)")
-    arr = json.loads(htmllib.unescape(m.group(1).strip()) if m.group(1).lstrip().startswith("&") else m.group(1))
+        raise RuntimeError(f"KTC player list not found ({len(html)} bytes)")
+    return json.loads(htmllib.unescape(m.group(1).strip()) if m.group(1).lstrip().startswith("&") else m.group(1))
+
+def ktc():
+    arr = ktc_pool()
     plist, picks, picks1 = [], {}, {}
     for p in arr:
         v = (p.get("superflexValues") or {}).get("value") or p.get("value") or 0

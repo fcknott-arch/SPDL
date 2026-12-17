@@ -63,11 +63,20 @@ def slug_index():
         t = get(sm) or ""
         for s in re.findall(r"players/([a-z0-9-]+)", t):
             idx.setdefault(norm(re.sub(r"-\d+$", "", s)), s)
-    t = get("/dynasty-rankings?page=0&filters=QB|WR|RB|TE|RDP&format=2") or ""
-    m = re.search(r'id=["\']ktc-players["\'][^>]*>(.*?)</script>', t, re.S)
-    if m:
-        raw = m.group(1)
-        for p in json.loads(htmllib.unescape(raw) if raw.lstrip().startswith("&") else raw):
+    pool = []
+    try:
+        pool = json.loads(get("/dynasty-rankings/player-pool?sr=2") or "[]")
+    except Exception as e:
+        print("player-pool failed:", e)
+    if not pool:
+        t = get("/dynasty-rankings?page=0&filters=QB|WR|RB|TE|RDP&format=2") or ""
+        m = re.search(r'id=["\']ktc-players["\'][^>]*>(.*?)</script>', t, re.S)
+        if m:
+            raw = m.group(1)
+            pool = json.loads(htmllib.unescape(raw) if raw.lstrip().startswith("&") else raw)
+    print("player pool:", len(pool))
+    if True:
+        for p in pool:
             slug = p.get("slug")
             if not slug and p.get("playerID"):
                 slug = re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", p["playerName"].lower())).strip("-") + "-" + str(p["playerID"])
