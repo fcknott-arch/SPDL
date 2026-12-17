@@ -354,7 +354,7 @@ function growTree(o,got,ts0){ // follow what a team received as it keeps flippin
     let nx=null; ids.forEach(id=>(X.gave[o+'|'+id]||[]).forEach(([t,i])=>{ if(t>after&&(!nx||t<nx[0])) nx=[t,i]; }));
     if(nx&&d<15&&w>=.03){ const [t,i]=nx; if(w>=.2) chain.add(t); const side=LEDGER.trades[i][2].find(x=>x[0]===o); const vs=side[2].map(g=>Math.max(1,tsVal(g,t))), tot=vs.reduce((x,y)=>x+y,0);
       const me=side[2].findIndex(g=>ids.includes(g)), share=me<0?1/side[2].length:vs[me]/tot; side[1].forEach(r=>q.push([r,w*share,t,d+1]));
-      if(w>=.2){ const st=steps[t]=steps[t]||{t,i,sent:new Set(),got:side[1],to:LEDGER.trades[i][2].filter(x=>x[0]!==o).map(x=>x[0]),w:0,sentV:0,gotV:side[1].reduce((x,r)=>x+Math.max(0,tsVal(r,t)),0)}; st.sent.add(me<0?a:side[2][me]); st.w=Math.max(st.w,w); st.sentV+=me<0?0:vs[me]; }
+      if(w>=.2){ const st=steps[t]=steps[t]||{t,i,sent:new Set(),got:side[1],to:LEDGER.trades[i][2].filter(x=>x[0]!==o).map(x=>x[0]),w:0,sentV:0,gotV:side[1].reduce((x,r)=>x+Math.max(0,tsVal(r,t)),0)}; st.sent.add(me<0?a:side[2][me]); st.all=side[2].length; st.w=Math.max(st.w,w); st.sentV+=me<0?0:vs[me]; }
       continue; }
     const id=pp?'p:'+pp:a, held=holds(o,id)||holds(o,a); const k=held?id:a; const L=leaves[k]=leaves[k]||{a:k,w:0,held}; L.w+=w; }
   const ls=Object.values(leaves).map(l=>({...l,v:l.held?l.w*curVal(l.a):0})).sort((x,y)=>y.v-x.v);
@@ -365,7 +365,7 @@ function treeHTML(tr,open){ const held=tr.leaves.filter(l=>l.held&&l.v>=50), gon
   const dt=t=>new Date(t*1000).toLocaleDateString('en-US',{month:'short',year:'numeric'}), ch=(a,cls,extra)=>`<span class="tchip ${cls||''}">${esc(aShort(a))}${extra||''}</span>`;
   const pctChg=tr.start>0?(tr.now-tr.start)/tr.start:0, up=pctChg>=0, maxV=Math.max(tr.start,tr.now,1);
   const steps=tr.steps.map(st=>`<li class="tstep"><div class="tdot"></div><div class="tcontent"><div class="tdate">${dt(st.t)} · flipped to ${esc(st.to.map(short).join(' & '))}</div>
-      <div class="tswap"><div class="tside out">${st.sent.map(x=>ch(x,'out')).join("")}</div><div class="tarrow" aria-hidden="true">→</div><div class="tside in">${st.got.slice(0,5).map(x=>ch(x,'in')).join("")}${st.got.length>5?`<span class="muted" style="font-size:12px">+${st.got.length-5}</span>`:''}</div></div>
+      <div class="tswap"><div class="tside out">${st.sent.map(x=>ch(x,'out')).join("")}${st.all>st.sent.length?`<span class="muted" style="font-size:12px;align-self:center">+ ${st.all-st.sent.length} other piece${st.all-st.sent.length===1?'':'s'}</span>`:''}</div><div class="tarrow" aria-hidden="true">→</div><div class="tside in">${st.got.slice(0,5).map(x=>ch(x,'in')).join("")}${st.got.length>5?`<span class="muted" style="font-size:12px">+${st.got.length-5}</span>`:''}</div></div>
       <button class="btn sm" data-open-trade="${st.t}">Trade details</button></div></li>`).join("");
   return `<details class="tree" ${open?'open':''}><summary>
     <span class="tsum-who"><span class="badge">${abbr(tr.o)}</span><span><b>${esc(short(tr.o))}</b><small class="muted">${dt(tr.ts)} · ${tr.chain.length} flip${tr.chain.length===1?'':'s'}</small></span></span>
