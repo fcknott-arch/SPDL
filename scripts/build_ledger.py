@@ -80,11 +80,15 @@ for lg in leagues:
         cols = {}
         for p in picks:
             cols.setdefault(p.get("draft_slot"), []).append(rid_owner.get((season, p.get("roster_id"))))
-        for slot, owners in cols.items():
+        league_owners = set(rid_owner[(season, r["roster_id"])] for r in rosters)
+        for slot, owners in sorted(cols.items(), key=lambda kv: kv[0]):
             if col_owner.get(slot) is None:
-                taken = set(v for v in col_owner.values() if v is not None)
+                missing = league_owners - set(v for v in col_owner.values() if v is not None)
                 ranked = sorted(set(owners), key=lambda x: -owners.count(x))
-                col_owner[slot] = next((x for x in ranked if x not in taken), ranked[0])
+                if len(missing) == 1:
+                    col_owner[slot] = next(iter(missing))
+                else:
+                    col_owner[slot] = next((x for x in ranked if x in missing), next(iter(missing), ranked[0]))
         for p in picks:
             rnd, slot = p.get("round"), p.get("draft_slot")
             orig = col_owner.get(slot)
