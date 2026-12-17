@@ -241,7 +241,7 @@ function subNav(cur){ const ls=leaves(groupOf(cur)).filter(x=>x!=='team'); if(ls
 function show(){ if(!S) return; renderNav(); renderMode(); const cur=current(); const m=$('main'); m.innerHTML=`${subNav(cur)}<section class="panel" id="p-${cur}"></section>`; try{ R[cur]($('p-'+cur)); }catch(e){ console.error(e); m.innerHTML=`<div class="notice">Something went wrong drawing this page. Reload to try again.</div>`; } }
 window.addEventListener('hashchange',()=>{show(); window.scrollTo({top:0});});
 function renderMode(){ const el=$('modesw'); if(!el) return; const p=modePref(), a=autoMode();
-  el.innerHTML=`<span>View</span>`+[['auto',`Auto (${a==='off'?'offseason':'in season'})`],['in','In season'],['off','Offseason']].map(([v,l])=>`<button type="button" data-mode="${v}" aria-pressed="${p===v}">${l}</button>`).join(""); }
+  el.innerHTML=`<span>View</span>`+[['auto',`Auto${innerWidth<600?'':` (${a==='off'?'offseason':'in season'})`}`],['in','In season'],['off','Offseason']].map(([v,l])=>`<button type="button" data-mode="${v}" aria-pressed="${p===v}">${l}</button>`).join(""); }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-mode]'); if(!b) return; try{ localStorage.setItem('spdl_mode',b.dataset.mode); }catch(x){}
   const cur=(location.hash||"").slice(1), hidden=mode()==='off'?SEASON_ONLY.has(cur):OFF_ONLY.has(cur); header(); if(hidden) location.hash='home'; else show(); });
 function header(){ const top=STAND[0];
