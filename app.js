@@ -297,14 +297,72 @@ function storylines(){ const out=[], add=(tag,score,head,sub,extra)=>out.push({t
     const eff=T.map(o=>({o,e:AT[o].opt?AT[o].pts/AT[o].opt:1})).sort((a,b)=>a.e-b.e)[0];
     add('Lineups',52,`${nm(eff.o)} has started the worst possible lineup more than anyone: ${(eff.e*100).toFixed(1)}% lineup efficiency all-time.`,`The bench has been the best part of this team for years.`); }
   if(S.records&&S.records.high&&S.records.high[0]){ const h=S.records.high[0]; add('Record book',40,`League record: ${nm(h[0])} put up ${f2(h[3])} in Week ${h[2]} of ${h[1]}.`,`Nobody has touched it since.`); }
+  // phase 3: ledger-powered cards
+  if(LEDGER&&KTCV&&S.rosters){ const trees=allTrees().filter(t=>t.chain.length>=2);
+    const g=[...trees].sort((x,y)=>y.now-x.now)[0]; if(g){ const top=g.leaves.filter(l=>l.held).slice(0,2).map(l=>aShort(l.a));
+      add('Trade tree',88,`${nm(g.o)} turned ${esc(g.got.map(aShort).slice(0,2).join(' and '))}${g.got.length>2?' and more':''} into ${esc(top.join(' and '))} over ${g.chain.length} trades.`,`What's left of that one deal is worth ${f0(g.now)} in KTC today. Compound interest, fantasy edition.`,`<button class="btn sm" data-open-trade="${g.ts}">Where it started</button>`); }
+    const dust=[...trees].filter(t=>t.start>4000).sort((x,y)=>(x.now/x.start)-(y.now/y.start))[0];
+    if(dust&&dust.now<dust.start*.15) add('Trade tree',74,`${nm(dust.o)} got ${esc(dust.got.map(aShort).slice(0,2).join(' and '))} (worth ${f0(dust.start)} at the time) and flipped it ${dust.chain.length} times.`,`Today all of it adds up to ${f0(dust.now)}. Turned gold into dust.`);
+    const og=T.map(o=>({o,x:origins(o)})).filter(z=>z.x); if(og.length){ const sh=(z,k)=>{ const t=Object.values(z.x).reduce((a,b)=>a+b.v,0); return t?z.x[k].v/t:0; };
+      const tr=[...og].sort((a,b)=>sh(b,'trade')-sh(a,'trade'))[0], dr=[...og].sort((a,b)=>sh(b,'draft')-sh(a,'draft'))[0];
+      add('Roster build',62,`${Math.round(sh(tr,'trade')*100)}% of ${nm(tr.o)}'s roster value came from trades.`,pick([`Draft? Never heard of her. This roster was bought, not built.`,`Somebody check the receipts. Nothing on this team is homegrown.`],sd));
+      add('Roster build',56,`${Math.round(sh(dr,'draft')*100)}% of ${nm(dr.o)}'s roster value was drafted by them.`,`Homegrown. Farm to table. Or nobody will trade with them.`);
+      const wire=og.flatMap(z=>z.x.wire.p.map(p=>({...p,o:z.o}))).sort((a,b)=>b.v-a.v)[0];
+      if(wire&&wire.v>1500) add('Waiver wire',60,`${nm(wire.o)} picked up ${esc(wire.n)} off the wire${wire.season?` in ${wire.season}`:''}. He's worth ${f0(wire.v)} now.`,`Free. Zero dollars. The rest of the league was asleep.`); }
+    const mv=T.map(o=>{ const m=LEDGER.moves[o]||{}; return {o,n:Object.values(m).reduce((a,y)=>a+y.waiver+y.free_agent,0),c:(m[C.season]||{waiver:0,free_agent:0})}; }).sort((a,b)=>b.n-a.n);
+    if(mv.length){ const hi=mv[0], lo=mv[mv.length-1]; add('Waiver wire',48,`${nm(hi.o)} has made ${hi.n} waiver and free-agent moves since 2020. ${nm(lo.o)} has made ${lo.n}.`,`One of them lives on the wire. The other thinks it's a scam.`); }
+    const busts=LEDGER.drafts.filter(r=>r[6]==='rookie'&&r[1]===1&&r[0]<=C.season-2&&r[4]<N).map(r=>({r,n:lname(r[5])[0],v:ktcValue(lname(r[5])[0])||0})).sort((a,b)=>a.v-b.v||a.r[2]-b.r[2]);
+    const b=busts.find(x=>x.r[2]<=5)||busts[0]; if(b) add('Draft bust',70,`${nm(b.r[4])} spent the ${pickLabel(1,b.r[2])} in ${b.r[0]} on ${esc(b.n)}.`,`He's worth ${f0(b.v)} now. ${pick([`The scouting department has been fired.`,`Somebody watched one highlight video.`],sd)}`);
+    const steal=LEDGER.drafts.filter(r=>r[6]==='rookie'&&r[1]>=3&&r[4]<N).map(r=>({r,n:lname(r[5])[0],v:ktcValue(lname(r[5])[0])||0})).sort((a,b)=>b.v-a.v)[0];
+    if(steal&&steal.v>3000) add('Draft steal',58,`${nm(steal.r[4])} took ${esc(steal.n)} in round ${steal.r[1]} of the ${steal.r[0]} draft.`,`Worth ${f0(steal.v)} today. Nine other teams passed on him two or more times.`); }
   // keep variety: at most 2 per tag
-  const seen={}; return out.sort((a,b)=>b.score-a.score).filter(x=>(seen[x.tag]=(seen[x.tag]||0)+1)<=2).slice(0,9); }
+  const seen={}; return out.sort((a,b)=>b.score-a.score).filter(x=>(seen[x.tag]=(seen[x.tag]||0)+1)<=2).slice(0,12); }
 R.home=function(el){ const off=mode()==='off', rec=SEA.rec; const stories=storylines();
   const snap=off?`<div class="card"><div class="h-row"><h3>${C.season+1} offseason</h3><a class="note" href="#offseason">Draft order and mock →</a></div><p style="margin:6px 0 0">${S.champ!=null?`<b>${esc(short(S.champ))}</b> are your ${C.season} champions.`:`The ${C.season} title hasn't been decided yet.`} ${DORDER?`<b>${esc(short((S.fut[C.season+1]||{1:[]})[1][DORDER[0]]??DORDER[0]))}</b> is on the clock at 1.01.`:''}</p></div>`
    :`<div class="card"><div class="h-row"><h3>${NEXTW?`Week ${NEXTW}`:'Playoffs'}</h3><a class="note" href="#week">Matchups and odds →</a></div><div class="tw"><table><thead><tr><th>#</th><th>Team</th><th class="r">Record</th><th class="r">Playoffs</th></tr></thead><tbody>${STAND.slice(0,10).map((o,i)=>`<tr class="${o===MY_TEAM?'me':''}"><td class="num muted">${i+1}</td><td>${teamCell(o)}</td><td class="r num">${rec[o].w}-${rec[o].l}</td><td class="r num">${BASE?pctS(BASE[o].po):''}</td></tr>`).join("")}</tbody></table></div></div>`;
   el.innerHTML=`<div class="h-row"><div><div class="kicker">${off?`${C.season+1} offseason`:`${C.season} · ${NEXTW?'Week '+NEXTW:'Playoffs'}`}</div><h2>The Feed</h2></div></div>
   <div class="feed">${stories.map(x=>`<article class="story"><div class="tag">${esc(x.tag)}</div><h4>${x.head}</h4><p>${x.sub}</p>${x.extra}</article>`).join("")}</div>
   ${snap}`; };
+
+/* ---------------- LEDGER: trade trees, roster origins, draft results ---------------- */
+let LEDGER=null, LX=null;
+function lname(pid){ const n=LEDGER&&LEDGER.names[pid]; if(n) return n; const p=PLAYERS&&PLAYERS[pid]; return p?[p[0],p[1]]:['Player '+pid,'?']; }
+function aItem(a){ // ledger asset id -> the item strings the value functions understand
+  if(a.startsWith('p:')){ const n=lname(a.slice(2)); return `${n[0]} (${n[1]||'?'})`; }
+  const [,y,r,o]=a.split(':'); const pp=LEDGER.pickPlayer[a]; if(pp){ const n=lname(pp); return `${y} R${r} → ${n[0]} (${n[1]||'?'})`; }
+  return `${y} R${r} (${HANDLE(+o)})`; }
+const aShort=a=>{ const it=aItem(a); const m=it.match(/→ (.+) \(/); return m?m[1]+` (${it.slice(0,7)})`:it.replace(/ \([A-Z?]+\)$/,''); };
+function ledgerIndex(){ if(LX||!LEDGER) return LX; const gave={};
+  LEDGER.trades.forEach((t,i)=>t[2].forEach(([o,got,gv])=>gv.forEach(a=>(gave[o+'|'+a]=gave[o+'|'+a]||[]).push([t[0],i]))));
+  Object.values(gave).forEach(v=>v.sort((x,y)=>x[0]-y[0])); LX={gave,trees:null}; return LX; }
+function holds(o,a){ if(a.startsWith('p:')) return (S.rosters&&S.rosters[o]||[]).includes(a.slice(2));
+  const [,y,r,orig]=a.split(':'); const f=S.fut[y]; return !!(f&&f[r]&&f[r][+orig]===o); }
+const curVal=a=>{ const it=aItem(a); if(a.startsWith('k:')&&!LEDGER.pickPlayer[a]&&+a.split(':')[1]<=C.season) return 0; return itemValue(it,false)||0; };
+const tsVal=(a,ts)=>{ const it=aItem(a); return valueAt(it,ts,oneQBAt(ts))??itemValue(it,oneQBAt(ts))??0; };
+function growTree(o,got,ts0){ // follow what a team received as it keeps flipping it; credit splits by value at the time
+  const X=ledgerIndex(), leaves={}, chain=new Set(); const q=got.map(a=>[a,1,ts0,0]);
+  while(q.length){ const [a,w,after,d]=q.shift(); const pp=a.startsWith('k:')?LEDGER.pickPlayer[a]:null, ids=pp?[a,'p:'+pp]:[a];
+    let nx=null; ids.forEach(id=>(X.gave[o+'|'+id]||[]).forEach(([t,i])=>{ if(t>after&&(!nx||t<nx[0])) nx=[t,i]; }));
+    if(nx&&d<15&&w>=.03){ const [t,i]=nx; chain.add(t); const side=LEDGER.trades[i][2].find(x=>x[0]===o); const vs=side[2].map(g=>Math.max(1,tsVal(g,t))), tot=vs.reduce((x,y)=>x+y,0);
+      const me=side[2].findIndex(g=>ids.includes(g)), share=me<0?1/side[2].length:vs[me]/tot; side[1].forEach(r=>q.push([r,w*share,t,d+1])); continue; }
+    const id=pp?'p:'+pp:a, held=holds(o,id)||holds(o,a); const k=held?id:a; const L=leaves[k]=leaves[k]||{a:k,w:0,held}; L.w+=w; }
+  const ls=Object.values(leaves).map(l=>({...l,v:l.held?l.w*curVal(l.a):0})).sort((x,y)=>y.v-x.v);
+  return {o,ts:ts0,got,chain:[...chain].sort(),leaves:ls,now:ls.reduce((x,l)=>x+l.v,0),start:got.reduce((x,a)=>x+tsVal(a,ts0),0)}; }
+function allTrees(){ const X=ledgerIndex(); if(!X) return []; if(X.trees) return X.trees;
+  X.trees=LEDGER.trades.flatMap(t=>t[2].filter(sd=>sd[0]<N&&sd[1].length).map(sd=>growTree(sd[0],sd[1],t[0]))).filter(tr=>tr.chain.length>=1); return X.trees; }
+function treeHTML(tr,open){ const top=tr.leaves.filter(l=>l.held&&l.v>=50).slice(0,6), gone=tr.leaves.filter(l=>!l.held);
+  const d=new Date(tr.ts*1000).toLocaleDateString('en-US',{month:'short',year:'numeric'});
+  return `<details class="tree" ${open?'open':''}><summary><span class="badge">${abbr(tr.o)}</span> <b>${esc(short(tr.o))}</b> <span class="muted">got</span> ${esc(tr.got.map(aShort).join(', '))} <span class="muted">· ${d} · ${tr.chain.length} flip${tr.chain.length===1?'':'s'} later</span><span class="tv">${f0(tr.now)} <small>KTC now</small></span></summary>
+    <div class="tree-body"><div class="note">Worth about ${f0(tr.start)} when acquired. Share of each piece below is the part of the original deal it traces back to, split by KTC value at each trade.</div>
+    ${top.length?`<div class="leaves">${top.map(l=>`<span class="chip">${esc(aShort(l.a))} <span class="muted">${l.w<.995?Math.round(l.w*100)+'% · ':''}${f0(l.v)}</span></span>`).join("")}</div>`:'<div class="note">Nothing left on the roster. All of it got flipped, cut or retired.</div>'}
+    ${gone.length?`<div class="note" style="margin-top:4px">Gone along the way: ${esc(gone.slice(0,8).map(l=>aShort(l.a)).join(', '))}${gone.length>8?` and ${gone.length-8} more`:''}</div>`:''}
+    <div class="chain">${tr.chain.map(t=>`<button class="btn sm" data-open-trade="${t}">${new Date(t*1000).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'2-digit'})}</button>`).join("")}</div></div></details>`; }
+function origins(o){ if(!LEDGER||!LEDGER.origins[o]||!KTCV) return null; const out={draft:{n:0,v:0,p:[]},trade:{n:0,v:0,p:[]},wire:{n:0,v:0,p:[]},original:{n:0,v:0,p:[]}};
+  LEDGER.origins[o].forEach(([pid,how,ts,season,x])=>{ const n=lname(pid); if(!['QB','RB','WR','TE'].includes(n[1])) return; const v=ktcValue(n[0])||0; const k=how==='draft'||how==='startup'?'draft':how==='trade'?'trade':(how==='waiver'||how==='free_agent'||how==='commish')?'wire':'original';
+    out[k].n++; out[k].v+=v; out[k].p.push({n:n[0],v,how,season,from:how==='trade'?x:null}); });
+  Object.values(out).forEach(b=>b.p.sort((a,c)=>c.v-a.v)); return out; }
+function draftRows(o){ if(!LEDGER) return []; return LEDGER.drafts.filter(r=>r[6]==='rookie'&&r[4]===o).map(r=>{ const n=lname(r[5]); return {y:r[0],r:r[1],no:r[2],orig:r[3],n:n[0],pos:n[1],v:ktcValue(n[0])||0,held:(S.rosters[o]||[]).includes(r[5])}; }); }
+const pickLabel=(r,no)=>`${r}.${String(((no-1)%N)+1).padStart(2,'0')}`;
 
 /* ---------------- TEAMS ---------------- */
 function teamFacts(o){ const cur=o<N, T=[...Array(N).keys()];
@@ -370,10 +428,21 @@ R.team=function(el){ const o=TEAM_SEL; if(!(o>=0&&o<S.owners.length)){ el.innerH
   ${f.grade?sec('Rookie drafting',`<div class="stats">${st(f.grade[4],'Draft grade')}${st(f.grade[3],'Hit rate')}${st(`${f.grade[2]} of ${f.grade[1]}`,'Hits')}</div><p class="note" style="margin:8px 0 0">${esc(f.grade[5])}</p><div style="margin-top:6px"><a class="note" href="#drafts">Draft history →</a></div>`):''}
   ${f.quotes.length?sec('From the chat',f.quotes.map(q=>`<blockquote style="margin:6px 0;padding:6px 10px;border-left:3px solid var(--amber);background:var(--sunk);border-radius:4px">${esc(q)}</blockquote>`).join("")):''}
   </div></div>
+  ${cur?teamLedgerHTML(o,sec,st):''}
   ${cur?`<div class="grid2">${sec('Roster core',`<div class="tw"><table><thead><tr><th>Player</th><th>Pos</th><th class="r">Age</th><th class="r">KTC</th></tr></thead><tbody>${rosterTop(o).map(p=>`<tr><td><b>${esc(p[0])}</b></td><td><span class="chip">${p[1]}</span></td><td class="r num">${p[2]||''}</td><td class="r num">${f0(p[3])}</td></tr>`).join("")}</tbody></table></div>
     <div class="stats" style="margin-top:10px">${['QB','RB','WR','TE','PICK'].map(p=>st(ordinal(PR[p][o]),`${p==='PICK'?'Picks':p} room`)).join("")}</div>`)}
     ${sec('Picks & outlook',`<div style="display:grid;gap:4px;font-size:14px">${Object.keys(S.fut).map(y=>`<div><span class="muted num">${y}</span> ${picksHeld(o,y)}</div>`).join("")}</div>
     ${fu?`<h4 style="margin:14px 0 6px">Next ${FUT.yrs.length} years (simulated)</h4><div class="tw"><table><thead><tr><th>Year</th><th class="r">Avg finish</th><th class="r">Top 3</th><th class="r">Title</th></tr></thead><tbody>${FUT.yrs.map((y,i)=>`<tr><td class="num">${y}</td><td class="r num">${ordinal(Math.round(fu.avgRank[i]))}</td><td class="r num">${pctS(fu.top3[i])}</td><td class="r num">${pctS(fu.title[i])}</td></tr>`).join("")}</tbody></table></div><div style="margin-top:6px"><a class="note" href="#future">How this works →</a></div>`:'<p class="note">Simulating the next four years…</p>'}`)}</div>`:''}`; };
+function teamLedgerHTML(o,sec,st){ if(!LEDGER) return ''; const og=origins(o), dr=draftRows(o), trees=allTrees().filter(t=>t.o===o);
+  const tot=og?Object.values(og).reduce((x,b)=>x+b.v,0):0, lab={draft:'Drafted',trade:'Traded for',wire:'Waivers & free agency',original:'Original 2020 roster'};
+  const built=og?`<div class="built">${['draft','trade','wire','original'].filter(k=>og[k].n).map(k=>`<div><div class="h-row"><b>${lab[k]}</b><span class="num">${tot?Math.round(og[k].v/tot*100):0}% of value · ${og[k].n}</span></div><div class="pct"><i style="width:${tot?og[k].v/tot*100:0}%"></i></div><div class="note">${esc(og[k].p.slice(0,4).map(p=>p.n+(k==='trade'&&p.from!=null?` (from ${short(p.from)})`:k==='draft'&&p.season?` (${p.season})`:'')).join(', '))}</div></div>`).join("")}</div>`:'';
+  const hits=[...dr].sort((a,b)=>b.v-a.v), early=dr.filter(d=>d.r<=2), bust=[...early].sort((a,b)=>a.v-b.v||a.no-b.no)[0], stealP=[...dr].filter(d=>d.r>=2).sort((a,b)=>b.v-a.v)[0];
+  const drafted=dr.length?`<div class="stats">${st(dr.length,'Rookie picks made')}${st(f0(dr.reduce((x,d)=>x+d.v,0)),'KTC of draftees today')}${st(dr.filter(d=>d.held).length,'Still on the roster')}</div>
+    <div class="tw" style="margin-top:10px"><table><thead><tr><th>Year</th><th>Pick</th><th>Player</th><th class="r">KTC now</th><th></th></tr></thead><tbody>${hits.slice(0,8).map(d=>`<tr><td class="num">${d.y}</td><td class="num">${pickLabel(d.r,d.no)}</td><td><b>${esc(d.n)}</b> <span class="muted">${d.pos}</span></td><td class="r num">${f0(d.v)}</td><td>${d.held?'':'<span class="muted" style="font-size:12px">gone</span>'}</td></tr>`).join("")}</tbody></table></div>
+    ${bust?`<p class="note" style="margin:8px 0 0"><b>Biggest miss:</b> ${esc(bust.n)} at ${pickLabel(bust.r,bust.no)} in ${bust.y} (worth ${f0(bust.v)} now).${stealP&&stealP.v>2500?` <b>Best late pick:</b> ${esc(stealP.n)} at ${pickLabel(stealP.r,stealP.no)} in ${stealP.y}.`:''}</p>`:''}`:'<p class="note">No rookie picks made.</p>';
+  const tb=[...trees].filter(t=>t.chain.length>=1).sort((a,b)=>b.now-a.now).slice(0,3);
+  return `<div class="grid2">${sec('How this roster was built',built+'<p class="note" style="margin:8px 0 0">Share of current KTC value by how each player arrived.</p>')}${sec('Rookie draft results',drafted)}</div>
+  ${tb.length?sec('Best trade trees',tb.map((t,i)=>treeHTML(t,i===0)).join("")):''}`; }
 function rosterTop(o){ if(!(KTCV&&PLAYERS&&S.rosters)) return []; return (S.rosters[o]||[]).map(id=>{ const p=PLAYERS[id]; if(!p||!['QB','RB','WR','TE'].includes(p[1])) return null; const k=KTCV.byName[norm(p[0])]; return [p[0],p[1],k?Math.floor(k[1]):p[3],k?k[0]:0]; }).filter(Boolean).sort((a,b)=>b[3]-a[3]).slice(0,10); }
 
 /* ---------------- OFFSEASON ---------------- */
@@ -473,9 +542,16 @@ function tradeMatches(t){
   if(TF.q){ const q=TF.q.toLowerCase(); if(!items.some(it=>it.toLowerCase().includes(q))&&!t[3].some(s=>NAME(s[0]).toLowerCase().includes(q)||HANDLE(s[0]).toLowerCase().includes(q))) return false; }
   return true; }
 const gap=t=>{const n=tradeNet(t); return Math.max(...n);};
+function treesCard(){ const T=allTrees(); if(!T.length) return ''; const flipped=T.filter(t=>t.chain.length>=2);
+  const best=[...flipped].sort((a,b)=>b.now-a.now).slice(0,5), long=[...T].sort((a,b)=>b.chain.length-a.chain.length||b.now-a.now).slice(0,3), dust=[...flipped].filter(t=>t.start>3000).sort((a,b)=>(a.now/a.start)-(b.now/b.start)).slice(0,3);
+  return `<div class="card"><h3>Trade trees</h3><p class="note" style="margin:4px 0 10px">What a team got in one deal, followed through every later trade where they flipped it. Draft picks turn into the player taken. Open one to see each step.</p>
+  <h4 style="margin:8px 0 4px">Grew into the most</h4>${best.map(t=>treeHTML(t)).join("")}
+  <h4 style="margin:14px 0 4px">Longest chains</h4>${long.map(t=>treeHTML(t)).join("")}
+  <h4 style="margin:14px 0 4px">Turned to dust</h4>${dust.map(t=>treeHTML(t)).join("")}</div>`; }
 R.trades=function(el){ const seasons=[...new Set(TRADES.map(t=>t[0]))].sort((a,b)=>b-a); const owners=[...Array(S.owners.length).keys()];
   el.innerHTML=`<div class="h-row"><div><div class="kicker">${TRADES.length} trades since 2020</div><h2>Trade Ledger</h2></div></div>
   <p class="lead">Who won every trade, judged on each asset's <b>average KeepTradeCut value from the day of the deal to today</b>. Tap any trade for the full breakdown.</p>
+  ${treesCard()}
   <details class="card"><summary style="cursor:pointer;font-weight:600">How trades are graded</summary><ul style="margin:10px 0 0;padding-left:18px;display:grid;gap:6px">
     <li>Every player and pick is valued at its average KTC value from the trade date to today, so a deal is judged on the whole stretch since it happened, not just the day it was made or today.</li>
     <li>Picks count at a typical value for their round until they're used, then as the player taken.</li>
@@ -922,7 +998,8 @@ R.commish=function(el){
 /* ---------------- boot ---------------- */
 (async function boot(){
   try{ S=await j('data/static.json'); }catch(e){ $('main').innerHTML='<div class="notice">Couldn\'t load league data. Refresh to try again.</div>'; return; }
-  const [kt,pl,kh,lo]=await Promise.all([j('data/ktc.json').catch(()=>null), j('data/players.json').catch(()=>null), j('data/ktc_hist.json').catch(()=>null), j('data/lore.json').catch(()=>null)]);
+  const [kt,pl,kh,lo,lgr]=await Promise.all([j('data/ktc.json').catch(()=>null), j('data/players.json').catch(()=>null), j('data/ktc_hist.json').catch(()=>null), j('data/lore.json').catch(()=>null), j('data/ledger.json').catch(()=>null)]);
+  if(lgr&&lgr.trades) LEDGER=lgr;
   if(lo) LORE=lo;
   if(kh&&kh.players) KHIST=kh;
   if(kt&&kt.players){ KTCV={gen:kt.gen,picks:kt.picks||{},picks1:kt.picks1qb||kt.picks||{},map:{},map1:{},byName:{},top:0,top1:0}; kt.players.forEach(p=>{ const k=norm(p[0]), v1=p[5]!=null?p[5]:p[4]; KTCV.map[k]=Math.max(KTCV.map[k]||0,p[4]); KTCV.map1[k]=Math.max(KTCV.map1[k]||0,v1); KTCV.byName[k]=[p[4],p[3]]; KTCV.top=Math.max(KTCV.top,p[4]); KTCV.top1=Math.max(KTCV.top1,v1); }); }

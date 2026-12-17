@@ -64,6 +64,16 @@ button,select,input,textarea{font:inherit;color:inherit}
 #p-team .stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 #p-team .stat b{display:block;font-family:var(--f-display);font-size:24px;line-height:1.1}
 #p-team .stat span{font-size:12px;color:var(--muted)}
+details.tree{border-top:1px solid var(--line);padding:8px 0}
+details.tree summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:14px;list-style:none}
+details.tree summary::-webkit-details-marker{display:none}
+details.tree summary .tv{margin-left:auto;font-family:var(--f-display);font-weight:700;font-size:18px;color:var(--amber-hi)}
+details.tree summary .tv small{font-size:11px;color:var(--muted);font-weight:600}
+.tree-body{display:grid;gap:8px;padding:8px 0 4px}
+.tree-body .chain{display:flex;flex-wrap:wrap;gap:6px}
+.built{display:grid;gap:12px}
+.built .pct{display:block;width:100%;height:8px;border-radius:4px;background:var(--sunk);overflow:hidden;margin:4px 0}
+.built .pct i{display:block;height:100%;background:var(--amber-hi)}
 .feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
 .story{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 16px 14px;display:flex;flex-direction:column;gap:6px}
 .story .tag{font-family:var(--f-display);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);font-size:12px}
@@ -254,6 +264,6 @@ details.tdet table td,details.tdet table th{font-size:13px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js?v=15"></script>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>
