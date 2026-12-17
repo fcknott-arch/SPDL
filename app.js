@@ -281,7 +281,7 @@ function storylines(){ const out=[], add=(tag,score,head,sub,extra)=>out.push({t
     if(bench.g) add('Lineups',70,`${nm(bench.o)} has left ${f0(bench.x)} points on the bench in ${C.season}, most in the league.`,`That's ${f1(bench.x/bench.g)} a week. The lineup is set by a coin flip and the coin is bad.`);
     const luck=T.map(o=>{ const g=rec[o].w+rec[o].l+rec[o].t, ap=rec[o].ap, exp=ap[0]+ap[1]?ap[0]/(ap[0]+ap[1])*g:0; return {o,d:rec[o].w+rec[o].t/2-exp,exp}; }).sort((a,b)=>b.d-a.d);
     const lk=luck[0], ul=luck[luck.length-1];
-    if(lk.d>=1.5) add('Luck',72,`${nm(lk.o)} is ${rec[lk.o].w}-${rec[lk.o].l} but should be about ${f0(lk.exp)}-${f0(rec[lk.o].w+rec[lk.o].l-lk.exp)} based on points.`,pick([`Schedule merchant. Frauds get exposed in the playoffs.`,`Enjoy it while it lasts. The schedule gods are fickle.`],sd));
+    if(lk.d>=1.5) add('Luck',72,`${nm(lk.o)} is ${rec[lk.o].w}-${rec[lk.o].l} but should be about ${f0(lk.exp)}-${f0(rec[lk.o].w+rec[lk.o].l-lk.exp)} based on points.`,(BASE&&BASE[lk.o].po<.01?`The schedule handed them free wins and they still missed the playoffs. Remarkable.`:pick([`Schedule merchant. Frauds get exposed in the playoffs.`,`Enjoy it while it lasts. The schedule gods are fickle.`],sd)));
     if(ul.d<=-1.5) add('Luck',68,`${nm(ul.o)} is ${rec[ul.o].w}-${rec[ul.o].l} but scored like a ${f0(ul.exp)}-win team.`,`Somebody check if they ran over a black cat in August.`);
     const st={}; STAND.forEach((o,i)=>st[o]=i+1);
     T.filter(o=>KT[o]&&KT[o].rank<=3&&st[o]>=7).forEach(o=>add('Paper tiger',66,`${nm(o)} has the ${ordinal(KT[o].rank)} most valuable roster and a ${rec[o].w}-${rec[o].l} record.`,`All that KTC value and nothing to show for it. Dynasty points don't count in the standings.`));
