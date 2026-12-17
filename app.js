@@ -222,22 +222,27 @@ function bar(p,cls){const on=p>=0.7&&cls!=='amber';return `<span class="pct ${cl
 function lockTime(w){ return S.locks[w]||Infinity; }
 
 /* ---------------- tabs ---------------- */
-const TABS=[["offseason","Offseason"],["week","This Week"],["odds","Playoff Odds"],["luck","Luck & Lineups"],["trades","Trade Ledger"],["dynasty","Dynasty"],["future","Next 4 Years"],["history","History"],["drafts","Drafts"],["whatif","What Ifs"],["pickem","Pick'em"],["polls","Polls"],["block","Trade Block"],["commish","Commish"]];
+const TABS=[["home","Home"],["offseason","Offseason"],["week","This Week"],["odds","Playoff Odds"],["luck","Luck & Lineups"],["trades","Trade Ledger"],["dynasty","Power Rankings"],["future","Next 4 Years"],["history","League Story"],["drafts","Drafts"],["whatif","What Ifs"],["pickem","Pick'em"],["polls","Polls"],["block","Trade Block"],["commish","Commish"]];
+const GROUPS=[["home","Home",["home"]],["league","League",["week","odds","offseason","luck"]],["teams","Teams",["dynasty","future"]],["trades","Trades",["trades"]],["history","History",["history","drafts","whatif"]],["club","Clubhouse",["pickem","polls","block","commish"]]];
 const R={};
 const SEASON_ONLY=new Set(["week","odds","pickem"]), OFF_ONLY=new Set(["offseason"]);
-const OFF_ORDER=["offseason","dynasty","trades","block","future","drafts","history","luck","whatif","polls","commish"];
 function modePref(){ try{ return localStorage.getItem('spdl_mode')||'auto'; }catch(e){ return 'auto'; } }
 function autoMode(){ return (S&&(S.status==='complete'||S.champ!=null))?'off':'in'; }
 function mode(){ const p=modePref(); return p==='in'||p==='off'?p:autoMode(); }
-function tabsNow(){ return mode()==='off'?OFF_ORDER.map(id=>TABS.find(t=>t[0]===id)):TABS.filter(t=>!OFF_ONLY.has(t[0])); }
-function current(){ const h=(location.hash||"").slice(1); return TABS.some(t=>t[0]===h)?h:(mode()==='off'?"offseason":"week"); }
-function renderNav(){ const cur=current(); $('tabs').innerHTML=tabsNow().map(([id,l])=>`<a href="#${id}" ${id===cur?'aria-current="page"':''}>${l}${(id==='pickem'&&NEXTW&&Date.now()<lockTime(NEXTW))?'<span class="dot" title="Picks open"></span>':''}</a>`).join(""); }
-function show(){ if(!S) return; renderNav(); renderMode(); const cur=current(); const m=$('main'); m.innerHTML=`<section class="panel" id="p-${cur}"></section>`; try{ R[cur]($('p-'+cur)); }catch(e){ console.error(e); m.innerHTML=`<div class="notice">Something went wrong drawing this tab. Reload the page to try again.</div>`; } }
+const visible=id=>mode()==='off'?!SEASON_ONLY.has(id):!OFF_ONLY.has(id);
+const leaves=g=>GROUPS.find(x=>x[0]===g)[2].filter(visible);
+const groupOf=id=>(GROUPS.find(x=>x[2].includes(id))||GROUPS[0])[0];
+const label=id=>(TABS.find(t=>t[0]===id)||[id,id])[1];
+function current(){ const h=(location.hash||"").slice(1); if(TABS.some(t=>t[0]===h)) return h; if(GROUPS.some(g=>g[0]===h)) return leaves(h)[0]||"home"; return "home"; }
+function renderNav(){ const g=groupOf(current()), picks=NEXTW&&Date.now()<lockTime(NEXTW)&&visible('pickem');
+  $('tabs').innerHTML=GROUPS.map(([id,l])=>`<a href="#${leaves(id)[0]||id}" ${id===g?'aria-current="page"':''}>${l}${id==='club'&&picks?'<span class="dot" title="Pick\'em is open"></span>':''}</a>`).join(""); }
+function subNav(cur){ const ls=leaves(groupOf(cur)); if(ls.length<2) return ''; return `<nav class="subnav" aria-label="${esc(GROUPS.find(x=>x[0]===groupOf(cur))[1])}">${ls.map(id=>`<a href="#${id}" ${id===cur?'aria-current="page"':''}>${label(id)}</a>`).join("")}</nav>`; }
+function show(){ if(!S) return; renderNav(); renderMode(); const cur=current(); const m=$('main'); m.innerHTML=`${subNav(cur)}<section class="panel" id="p-${cur}"></section>`; try{ R[cur]($('p-'+cur)); }catch(e){ console.error(e); m.innerHTML=`<div class="notice">Something went wrong drawing this page. Reload to try again.</div>`; } }
 window.addEventListener('hashchange',()=>{show(); window.scrollTo({top:0});});
 function renderMode(){ const el=$('modesw'); if(!el) return; const p=modePref(), a=autoMode();
   el.innerHTML=`<span>View</span>`+[['auto',`Auto (${a==='off'?'offseason':'in season'})`],['in','In season'],['off','Offseason']].map(([v,l])=>`<button type="button" data-mode="${v}" aria-pressed="${p===v}">${l}</button>`).join(""); }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-mode]'); if(!b) return; try{ localStorage.setItem('spdl_mode',b.dataset.mode); }catch(x){}
-  const cur=(location.hash||"").slice(1), hidden=mode()==='off'?SEASON_ONLY.has(cur):OFF_ONLY.has(cur); header(); if(hidden||!cur) location.hash=mode()==='off'?'offseason':'week'; else show(); });
+  const cur=(location.hash||"").slice(1), hidden=mode()==='off'?SEASON_ONLY.has(cur):OFF_ONLY.has(cur); header(); if(hidden) location.hash='home'; else show(); });
 function header(){ const top=STAND[0];
   if(mode()==='off'){ const c=S.champ, d1=DORDER?DORDER[0]:null, f=S.fut&&S.fut[C.season+1], o1=d1!=null&&f?f[1][d1]:d1;
     $('scorebug').innerHTML=`<div><b>${C.season+1}</b><span>Offseason</span></div><div><b>${c!=null?abbr(c):'TBD'}</b><span>${C.season} champ</span></div><div><b>${o1!=null?abbr(o1):'—'}</b><span>Pick 1.01</span></div>`; }
@@ -245,6 +250,60 @@ function header(){ const top=STAND[0];
   const kd=KTCV?new Date(KTCV.gen):new Date(S.gen);
   $('fresh').textContent=(LIVE_OK?`Live from Sleeper · results through Week ${C.lastW}`:(LIVE_ERR?`Couldn't reach Sleeper, showing saved results through Week ${C.lastW}`:`Results through Week ${C.lastW}`))+` · KeepTradeCut values from ${kd.toLocaleDateString('en-US',{month:'short',day:'numeric'})}`;
   $('foot').innerHTML=`SPDL league hub · Results live from Sleeper, dynasty values from KeepTradeCut (superflex, refreshed daily). Playoff odds and draft order simulate the rest of the season 12,000 times.`; }
+
+/* ---------------- HOME ---------------- */
+const HOME_N=10; // regular teams
+function pick(arr,seed){ return arr[Math.abs(seed)%arr.length]; }
+function storylines(){ const out=[], add=(tag,score,head,sub,extra)=>out.push({tag,score,head,sub,extra:extra||''}); const sd=(C.lastW||0)+C.season;
+  const nm=i=>`<b>${esc(short(i))}</b>`, T=[...Array(HOME_N).keys()], rec=SEA.rec;
+  // rivalries: most lopsided all-time head-to-head
+  const pairs=[]; T.forEach(a=>T.forEach(b=>{ if(a<b){ const [w,l]=H2H[a][b]; if(w+l>=6) pairs.push({a,b,w,l,edge:Math.abs(w-l)/(w+l)*Math.sqrt(w+l)}); } }));
+  pairs.sort((x,y)=>y.edge-x.edge).slice(0,2).forEach((p,i)=>{ const [hi,lo,w,l]=p.w>=p.l?[p.a,p.b,p.w,p.l]:[p.b,p.a,p.l,p.w];
+    add('Rivalry',90-i*15,`${nm(hi)} is ${w}-${l} all-time against ${nm(lo)}.`,pick([`That's not a rivalry, that's a landlord collecting rent.`,`${esc(short(lo))} should start paying ${esc(short(hi))} in advance.`,`At this point ${esc(short(lo))} just shows up to get the loss in.`],sd+i)); });
+  // trades
+  if(TRADES.length&&TRADES[0][3][0]&&TRADES[0][3][0].length>=4){
+    const two=TRADES.filter(t=>t[3].length===2), net=new Array(HOME_N).fill(0), cnt=new Array(HOME_N).fill(0), pr={};
+    TRADES.forEach(t=>t[3].forEach(sd_=>{ if(sd_[0]<HOME_N){ net[sd_[0]]+=sd_[3]; cnt[sd_[0]]++; } }));
+    two.forEach(t=>{ const [x,y]=t[3]; if(x[0]>=HOME_N||y[0]>=HOME_N) return; const k=[x[0],y[0]].sort().join('-'); const e=pr[k]=pr[k]||{a:Math.min(x[0],y[0]),n:0,d:0}; e.n++; e.d+=x[0]===e.a?x[3]:y[3]; });
+    const heist=[...two].sort((a,b)=>Math.max(b[3][0][3],b[3][1][3])-Math.max(a[3][0][3],a[3][1][3]))[0];
+    if(heist){ const [w_,l_]=heist[3][0][3]>0?heist[3]:[heist[3][1],heist[3][0]];
+      add('Heist',85,`The biggest robbery in league history: ${nm(w_[0])} took ${nm(l_[0])} for ${f0(w_[3])} in KTC value.`,`${esc(short(w_[0]))} got ${esc(w_[2]||'—')}. ${esc(short(l_[0]))} got ${esc(l_[2]||'—')}. Nobody has been that generous since.`,`<button class="btn sm" data-open-trade="${heist[2]}">See the crime scene</button>`); }
+    Object.entries(pr).filter(([k,e])=>e.n>=2).map(([k,e])=>{ const [a,b]=k.split('-').map(Number); const wi=e.d>=0?e.a:(a===e.a?b:a), lo=wi===a?b:a; return {wi,lo,n:e.n,d:Math.abs(e.d)}; }).sort((x,y)=>y.d-x.d).slice(0,1)
+      .forEach(f=>add('Trade partners',80,`${nm(f.wi)} has traded with ${nm(f.lo)} ${f.n} times and is up ${f0(f.d)} in KTC value.`,pick([`${esc(short(f.lo))} keeps answering the phone anyway.`,`Somebody take ${esc(short(f.lo))}'s phone away.`,`${esc(short(f.wi))} has ${esc(short(f.lo))} saved as "ATM" in their contacts.`],sd)));
+    const byNet=T.filter(o=>cnt[o]>=3).sort((a,b)=>net[a]-net[b]);
+    if(byNet.length){ const lo=byNet[0], hi=byNet[byNet.length-1];
+      add('Trade record',75,`${nm(lo)} is ${f0(net[lo])} in KTC value across ${cnt[lo]} trades, worst in the league.`,pick([`Every trade offer from ${esc(short(lo))} is a gift. Accept immediately.`,`If ${esc(short(lo))} sends you a trade, don't even read it. Just hit accept.`],sd));
+      add('Trade record',60,`${nm(hi)} is +${f0(net[hi])} in KTC value lifetime, best in the league.`,`If ${esc(short(hi))} sends you an offer, read it twice. Then decline.`); }
+    const busy=[...T].sort((a,b)=>cnt[b]-cnt[a]), quiet=busy[busy.length-1];
+    add('Trade volume',45,`${nm(busy[0])} has made ${cnt[busy[0]]} trades. ${nm(quiet)} has made ${cnt[quiet]}.`,`One of them treats this like a stock market. The other treats it like a museum.`); }
+  // this season: bench points + luck + standings vs talent
+  if(C.lastW>=3){ const bench=T.map(o=>({o,x:rec[o].opt-rec[o].act,g:rec[o].weeks.filter(w=>w[2]!=null).length})).sort((a,b)=>b.x-a.x)[0];
+    if(bench.g) add('Lineups',70,`${nm(bench.o)} has left ${f0(bench.x)} points on the bench in ${C.season}, most in the league.`,`That's ${f1(bench.x/bench.g)} a week. The lineup is set by a coin flip and the coin is bad.`);
+    const luck=T.map(o=>{ const g=rec[o].w+rec[o].l+rec[o].t, ap=rec[o].ap, exp=ap[0]+ap[1]?ap[0]/(ap[0]+ap[1])*g:0; return {o,d:rec[o].w+rec[o].t/2-exp,exp}; }).sort((a,b)=>b.d-a.d);
+    const lk=luck[0], ul=luck[luck.length-1];
+    if(lk.d>=1.5) add('Luck',72,`${nm(lk.o)} is ${rec[lk.o].w}-${rec[lk.o].l} but should be about ${f0(lk.exp)}-${f0(rec[lk.o].w+rec[lk.o].l-lk.exp)} based on points.`,pick([`Schedule merchant. Frauds get exposed in the playoffs.`,`Enjoy it while it lasts. The schedule gods are fickle.`],sd));
+    if(ul.d<=-1.5) add('Luck',68,`${nm(ul.o)} is ${rec[ul.o].w}-${rec[ul.o].l} but scored like a ${f0(ul.exp)}-win team.`,`Somebody check if they ran over a black cat in August.`);
+    const st={}; STAND.forEach((o,i)=>st[o]=i+1);
+    T.filter(o=>KT[o]&&KT[o].rank<=3&&st[o]>=7).forEach(o=>add('Paper tiger',66,`${nm(o)} has the ${ordinal(KT[o].rank)} most valuable roster and a ${rec[o].w}-${rec[o].l} record.`,`All that KTC value and nothing to show for it. Dynasty points don't count in the standings.`));
+    T.filter(o=>KT[o]&&KT[o].rank>=7&&st[o]<=3).forEach(o=>add('Duct tape',64,`${nm(o)} is ${rec[o].w}-${rec[o].l} with the ${ordinal(KT[o].rank)}-ranked roster on KTC.`,`Held together with duct tape and prayers. It works until it doesn't.`)); }
+  // dynasty
+  if(S.tv&&S.tv[0]&&S.tv[0].age){ const old=[...S.tv].sort((a,b)=>b.age-a.age)[0];
+    add('Roster age',50,`${nm(old.o)} has the oldest roster in the league, averaging ${old.age.toFixed(1)} years.`,pick([`The retirement home is open. Visiting hours are Sundays at 1.`,`Half the starting lineup is getting AARP mail.`],sd));
+    const f=S.fut[C.season+1]; if(f){ const ones=T.map(o=>({o,n:f[1].filter(x=>x===o).length})).sort((a,b)=>b.n-a.n); if(ones[0].n>=2) add('Picks',55,`${nm(ones[0].o)} owns ${ones[0].n} first-round picks in ${C.season+1}.`,`Either a genius rebuild or a very expensive way to finish last. We'll know in three years.`); } }
+  // all-time
+  if(AT){ const ring=T.filter(o=>AT[o].titles===0&&AT[o].seasons>=4).sort((a,b)=>(AT[a].w/(AT[a].w+AT[a].l))-(AT[b].w/(AT[b].w+AT[b].l)));
+    if(ring.length) add('Ringless',58,`${nm(ring[0])} is ${AT[ring[0]].w}-${AT[ring[0]].l} all-time with zero championships in ${AT[ring[0]].seasons} seasons.`,pick([`Still waiting on that first parade.`,`The trophy case is just a shelf with dust on it.`],sd));
+    const eff=T.map(o=>({o,e:AT[o].opt?AT[o].pts/AT[o].opt:1})).sort((a,b)=>a.e-b.e)[0];
+    add('Lineups',52,`${nm(eff.o)} has started the worst possible lineup more than anyone: ${(eff.e*100).toFixed(1)}% lineup efficiency all-time.`,`The bench has been the best part of this team for years.`); }
+  if(S.records&&S.records.high&&S.records.high[0]){ const h=S.records.high[0]; add('Record book',40,`League record: ${nm(h[0])} put up ${f2(h[3])} in Week ${h[2]} of ${h[1]}.`,`Nobody has touched it since.`); }
+  // keep variety: at most 2 per tag
+  const seen={}; return out.sort((a,b)=>b.score-a.score).filter(x=>(seen[x.tag]=(seen[x.tag]||0)+1)<=2).slice(0,9); }
+R.home=function(el){ const off=mode()==='off', rec=SEA.rec; const stories=storylines();
+  const snap=off?`<div class="card"><div class="h-row"><h3>${C.season+1} offseason</h3><a class="note" href="#offseason">Draft order and mock →</a></div><p style="margin:6px 0 0">${S.champ!=null?`<b>${esc(short(S.champ))}</b> are your ${C.season} champions.`:`The ${C.season} title hasn't been decided yet.`} ${DORDER?`<b>${esc(short((S.fut[C.season+1]||{1:[]})[1][DORDER[0]]??DORDER[0]))}</b> is on the clock at 1.01.`:''}</p></div>`
+   :`<div class="card"><div class="h-row"><h3>${NEXTW?`Week ${NEXTW}`:'Playoffs'}</h3><a class="note" href="#week">Matchups and odds →</a></div><div class="tw"><table><thead><tr><th>#</th><th>Team</th><th class="r">Record</th><th class="r">Playoffs</th></tr></thead><tbody>${STAND.slice(0,10).map((o,i)=>`<tr class="${o===MY_TEAM?'me':''}"><td class="num muted">${i+1}</td><td>${teamCell(o)}</td><td class="r num">${rec[o].w}-${rec[o].l}</td><td class="r num">${BASE?pctS(BASE[o].po):''}</td></tr>`).join("")}</tbody></table></div></div>`;
+  el.innerHTML=`<div class="h-row"><div><div class="kicker">${off?`${C.season+1} offseason`:`${C.season} · ${NEXTW?'Week '+NEXTW:'Playoffs'}`}</div><h2>The Feed</h2></div></div>
+  <div class="feed">${stories.map(x=>`<article class="story"><div class="tag">${esc(x.tag)}</div><h4>${x.head}</h4><p>${x.sub}</p>${x.extra}</article>`).join("")}</div>
+  ${snap}`; };
 
 /* ---------------- OFFSEASON ---------------- */
 R.offseason=function(el){ const rec=SEA.rec, c=S.champ, ru=S.runner, f27=S.fut[C.season+1]||S.fut[String(C.season+1)], final=c!=null;

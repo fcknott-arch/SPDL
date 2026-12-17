@@ -47,6 +47,16 @@ button,select,input,textarea{font:inherit;color:inherit}
 .brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
 .brand h1{font-size:clamp(44px,8vw,72px);font-weight:900;letter-spacing:.02em}
 .brand .sub{font-family:var(--f-display);font-weight:700;font-size:20px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.subnav{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 -6px}
+.subnav a{padding:6px 12px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--muted);font-weight:600;font-size:13px}
+.subnav a[aria-current="page"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.story{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 16px 14px;display:flex;flex-direction:column;gap:6px}
+.story .tag{font-family:var(--f-display);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);font-size:12px}
+.story h4{margin:0;font-size:17px;line-height:1.35;font-weight:600}
+.story p{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
+.story .btn{align-self:flex-start;margin-top:4px}
+.btn.sm{padding:4px 10px;font-size:13px}
 .modesw{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:12px}
 .modesw span{opacity:.8;text-transform:uppercase;letter-spacing:.1em;font-size:10px;margin-right:2px}
 .modesw button{background:rgba(0,0,0,.25);color:inherit;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:3px 10px;font:inherit;font-weight:600;cursor:pointer}
@@ -230,6 +240,6 @@ details.tdet table td,details.tdet table th{font-size:13px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js?v=15"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
