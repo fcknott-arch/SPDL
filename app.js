@@ -322,6 +322,7 @@ function teamFacts(o){ const cur=o<N, T=[...Array(N).keys()];
   const owns=[...h2h].filter(x=>x.w+x.l>=4).sort((a,b)=>(b.w-b.l)-(a.w-a.l)||b.w-a.w)[0], ownedBy=[...h2h].filter(x=>x.w+x.l>=4).sort((a,b)=>(a.w-a.l)-(b.w-b.l)||b.l-a.l)[0];
   const seasons=[...S.hist].sort((a,b)=>a.s-b.s).map(h=>{ const st=h.st.find(r=>+r[0]===o); if(!st) return null; const order=[...h.st].sort((a,b)=>b[1]-a[1]||b[3]-a[3]); const rk=order.findIndex(r=>+r[0]===o)+1;
     const po=(h.po||[]).map(Number), fin=+h.champ===o&&h.champ!=null?'Champion':+h.ru===o&&h.ru!=null?'Runner-up':+h.third===o&&h.third!=null?'Third':po.includes(o)?'Playoffs':(+h.s===C.season&&!+h.done&&!S.champ&&BASE&&cur&&BASE[o].po>0.01)?'In the hunt':'Missed';
+    if(+h.s===C.season&&cur){ const r=SEA.rec[o], f2_=S.champ===o?'Champion':S.runner===o?'Runner-up':BASE&&BASE[o].po>=.99?'Playoffs':BASE&&BASE[o].po>.01?'In the hunt':'Missed'; return {s:+h.s,w:r.w,l:r.l,pf:r.pf,rk:STAND.indexOf(o)+1,fin:f2_,n:N}; }
     return {s:+h.s,w:st[1],l:st[2],pf:st[3],rk,fin,n:h.st.length}; }).filter(Boolean);
   const grade=DR&&DR.grades?DR.grades.find(g=>g[0]===o):null;
   const quotes=trades.flatMap(x=>(LORE&&LORE.tradeChat&&LORE.tradeChat[String(x.t[2])])||[]).slice(0,3);
