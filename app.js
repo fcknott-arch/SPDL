@@ -118,15 +118,21 @@ const ROUNDS=['1st','2nd','3rd','4th'];
 const yymmdd=d=>((d.getFullYear()%100)*10000+(d.getMonth()+1)*100+d.getDate());
 const draftDay=y=>new Date(y,4,10); // rookie drafts happen in early-to-mid May
 function seriesFrom(ser,startN){ return ser?ser.filter(p=>p[0]>=startN).map(p=>p[1]):[]; }
+const HALF_LIFE_WEEKS=52; // a week of value one year after the deal counts half as much as the week of the deal
+const ymdMs=n=>Date.UTC(2000+Math.floor(n/10000),Math.floor(n/100)%100-1,n%100);
+function decayAvg(ser,ts,tN,now,endN){ // exponentially weighted: what an asset was worth soon after the trade matters most
+  const t0=ts*1000, pts=(ser||[]).filter(p=>p[0]>=tN&&(!endN||p[0]<=endN)).map(p=>[(ymdMs(p[0])-t0)/6048e5,p[1]]);
+  if(now!=null&&!endN) pts.push([(Date.now()-t0)/6048e5,now]);
+  if(!pts.length) return now??0; let sw=0,sv=0; pts.forEach(([wk,v])=>{ const w=Math.pow(.5,Math.max(0,wk)/HALF_LIFE_WEEKS); sw+=w; sv+=w*v; }); return sv/sw; }
 function avgItem(it,ts,oneQB){
   const now=itemValue(it,oneQB); if(!KHIST) return now;
   const key=oneQB?'q':'sf', tN=yymmdd(new Date(ts*1000));
   let m=it.match(/^(\d{4}) R(\d) → (.+) \([A-Z?]+\)$/);
   if(m) return pickSlotVal(+m[1],+m[2],m[3],oneQB);
   m=it.match(/^(\d{4}) R(\d) \(/);
-  if(m){ const h=KHIST.picks[`${m[1]} Mid ${ROUNDS[+m[2]-1]}`]; if(!h) return now; if(+m[1]<=C.season){ const end=yymmdd(draftDay(+m[1])); const pts=seriesFrom(h[key],tN).length?h[key].filter(p=>p[0]>=tN&&p[0]<=end).map(p=>p[1]):[]; return pts.length?mean(pts):now; } const pts=[...seriesFrom(h[key],tN),now]; return mean(pts); }
+  if(m){ const h=KHIST.picks[`${m[1]} Mid ${ROUNDS[+m[2]-1]}`]; if(!h) return now; if(+m[1]<=C.season){ const end=yymmdd(draftDay(+m[1])); return seriesFrom(h[key],tN).length?decayAvg(h[key],ts,tN,null,end):now; } return decayAvg(h[key],ts,tN,now); }
   m=it.match(/^(.+) \([A-Z?]+\)$/);
-  if(m){ const h=KHIST.players[m[1]]; if(!h) return now; const pts=[...seriesFrom(h[key],tN),now]; return mean(pts); }
+  if(m){ const h=KHIST.players[m[1]]; if(!h) return now; return decayAvg(h[key],ts,tN,now); }
   return now; }
 function gradeTrade(sides,ts){ // sides: [[owner, [values...], items]]
   const oneQB=oneQBAt(ts), top=oneQB?KTCV.top1:KTCV.top;
@@ -573,10 +579,10 @@ function treesCard(){ const T=allTrees(); if(!T.length) return ''; const flipped
   <h4 style="margin:14px 0 4px">Turned to dust</h4>${dust.map(t=>treeHTML(t)).join("")}</div>`; }
 R.trades=function(el){ const seasons=[...new Set(TRADES.map(t=>t[0]))].sort((a,b)=>b-a); const owners=[...Array(S.owners.length).keys()];
   el.innerHTML=`<div class="h-row"><div><div class="kicker">${TRADES.length} trades since 2020</div><h2>Trade Ledger</h2></div></div>
-  <p class="lead">Who won every trade, judged on each asset's <b>average KeepTradeCut value from the day of the deal to today</b>. Tap any trade for the full breakdown.</p>
+  <p class="lead">Who won every trade, judged on each asset's <b>KeepTradeCut value from the day of the deal to today, weighted toward the time of the trade</b>. Tap any trade for the full breakdown.</p>
   ${treesCard()}
   <details class="card"><summary style="cursor:pointer;font-weight:600">How trades are graded</summary><ul style="margin:10px 0 0;padding-left:18px;display:grid;gap:6px">
-    <li>Every player and pick is valued at its average KTC value from the trade date to today, so a deal is judged on the whole stretch since it happened, not just the day it was made or today.</li>
+    <li>Every player and pick is valued at its KTC value from the trade date to today, with each week counting a little less than the one before: a week one year after the deal counts half as much as the week of the deal, two years after counts a quarter. A deal is judged mostly on what it looked like when it happened and the season after, while what happened years later still counts, just less. A player who was a star when traded and fell off later doesn't wipe out the deal, and neither does a pick or prospect that only got valuable years down the road.</li>
     <li>Picks are graded as picks: KTC's current value for that slot (early, mid or late in the round, based on where it landed). A pick never turns into the player taken, so nobody gets credit or blame for a draft that happened after the deal. How each pick turned out shows in the trade details, the trade trees and the draft results.</li>
     <li>Trades before the league voted in superflex (June 1, 2021) use KTC's 1QB values.</li>
     <li>Two-team trades get KTC's own trade-calculator value adjustment: the side that got the best player is credited for consolidating, so a pile of depth pieces doesn't win automatically. KTC has no adjustment for 3+ team deals, so those compare each side with the average of the others.</li>
@@ -625,8 +631,8 @@ function tradeDetail(ts){ const t=TRADES.find(x=>x[2]===ts); if(!t) return ''; c
     return `<tr><th colspan="4" style="text-align:left;padding-top:10px">${esc(short(s[0]))} received <span class="${nets[i]>0?'up':nets[i]<0?'down':'muted'}" style="font-weight:700">${sgn(nets[i])}</span></th></tr>`+
       items.map(it=>{ const then=valueAt(it,ts,q1), avg=avgItem(it,ts,q1), now=itemValue(it,q1); const bm=it.match(/^\d{4} R\d → (.+) \([A-Z?]+\)$/), became=bm?ktcValue(bm[1]):null; return `<tr><td>${esc(it)}${bm?`<div class="note" style="font-size:12px">Graded as the pick. In hindsight he's worth ${f0(became||0)} today.</div>`:''}</td><td class="r num">${then==null?'—':f0(then)}</td><td class="r num"><b>${f0(avg)}</b></td><td class="r num">${f0(now)}</td></tr>`; }).join("")+
       `<tr><td class="note">Total${s[4]>0?` + KTC adjustment ${f0(s[4])}`:''}</td><td></td><td class="r num"><b>${f0(s[1]+(s[4]||0))}</b></td><td></td></tr>`; }).join("");
-  return `<div class="tw"><table><thead><tr><th>Asset</th><th class="r">At trade</th><th class="r">Average</th><th class="r">Today</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="note" style="margin:8px 0 0">${q1?'KTC 1QB values (made before the superflex switch).':'KTC superflex values.'} "Average" is what the grade uses. Picks are graded as picks: KTC's value for that slot (early, mid or late in the round), not the player they turned into.</p>
+  return `<div class="tw"><table><thead><tr><th>Asset</th><th class="r">At trade</th><th class="r">Weighted</th><th class="r">Today</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="note" style="margin:8px 0 0">${q1?'KTC 1QB values (made before the superflex switch).':'KTC superflex values.'} "Weighted" is what the grade uses, leaning toward the value near the trade date. Picks are graded as picks: KTC's value for that slot (early, mid or late in the round), not the player they turned into.</p>
   ${chat?`<div style="margin-top:10px"><div class="kicker" style="font-size:12px;margin-bottom:4px">From the league chat</div>${chat.map(c=>`<blockquote style="margin:6px 0;padding:6px 10px;border-left:3px solid var(--amber);background:var(--sunk);border-radius:4px">${esc(c)}</blockquote>`).join("")}</div>`:''}`; }
 document.addEventListener('toggle',e=>{ const d=e.target; if(!(d instanceof HTMLDetailsElement)||!d.classList.contains('tdet')||!d.open) return; const b=d.querySelector('.tdet-body'); if(b&&!b.dataset.done){ b.innerHTML=tradeDetail(+b.dataset.ts); b.dataset.done=1; } },true);
 
