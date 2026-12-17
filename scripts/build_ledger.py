@@ -188,9 +188,9 @@ def resolve(a):
     return "p:" + pick_player[a] if a.startswith("k:") and a in pick_player else a
 
 
-def follow(o, a, after_ts, depth, seen):
+def follow(o, a, after_ts, depth, seen, leaves, chain):
+    """Collect the end state of asset a for team o: assets still held ("h") or lost ("g"), plus the trades in between."""
     a2 = resolve(a)
-    node = {"a": a, "r": a2 if a2 != a else None}
     nxt = None
     for cand in (a, a2):
         for ts, i in trade_by_gave.get((o, cand), []):
@@ -198,20 +198,23 @@ def follow(o, a, after_ts, depth, seen):
                 nxt = (ts, i)
     if nxt and depth < 12 and nxt[1] not in seen:
         ts, i = nxt
+        chain.add(ts)
         got = next(s[1] for s in trades[i][2] if s[0] == o)
-        node["t"] = ts
-        node["k"] = [follow(o, g, ts, depth + 1, seen | {i}) for g in got]
-        return node
-    unused_pick = a2.startswith("k:")
-    node["s"] = "held" if (held_now.get(a2) == o or (unused_pick and holder.get(a2) == o)) else "gone"
-    return node
+        for g in got:
+            follow(o, g, ts, depth + 1, seen | {i}, leaves, chain)
+        return
+    held = held_now.get(a2) == o or (a2.startswith("k:") and holder.get(a2) == o)
+    leaves[a2] = "h" if held else "g"
 
 
-trees = []
+trees = []   # [ts, owner, chain_ts[], held[], gone[]]  (only sides whose assets were flipped at least once)
 for i, (ts, season, sides) in enumerate(trades):
     for o, got, gave in sides:
-        kids = [follow(o, g, ts, 1, {i}) for g in got]
-        trees.append([ts, o, kids])
+        leaves, chain = {}, set()
+        for g in got:
+            follow(o, g, ts, 1, {i}, leaves, chain)
+        if chain:
+            trees.append([ts, o, sorted(chain), [a for a, v in leaves.items() if v == "h"], [a for a, v in leaves.items() if v == "g"]])
 
 # ---- 5. write
 players = json.loads((OUT / "players.json").read_text())["players"]
@@ -220,6 +223,8 @@ for t in trades:
     for s in t[2]:
         need.update(x[2:] for x in s[1] + s[2] if x.startswith("p:"))
 need.update(pick_player.values())
+for t in trees:
+    need.update(x[2:] for x in t[3] + t[4] if x.startswith("p:"))
 need.update(r[5] for r in draft_rows)
 for pids in cur_rosters.values():
     need.update(pids)
