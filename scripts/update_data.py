@@ -37,7 +37,7 @@ def page_json(html, el):
     raw = m.group(1)
     return json.loads(htmllib.unescape(raw) if raw.lstrip().startswith("&") else raw)
 
-def ktc_crawl(seed_html, max_pages=320, target=520):
+def ktc_crawl(seed_html, max_pages=420, target=530):
     known, visited, queue = {}, set(), []
     def add(p):
         sl = p.get("slug")
@@ -51,6 +51,7 @@ def ktc_crawl(seed_html, max_pages=320, target=520):
         queue.append(mm.group(1))
     try:
         prev = json.loads((OUT / "ktc.json").read_text())
+        queue += list(prev.get("pickSlugs", {}).values())   # picks sit at the low end; start there so none are missed
         queue += [p[6] for p in prev.get("players", []) if len(p) > 6 and p[6]][:40]
     except Exception:
         pass
