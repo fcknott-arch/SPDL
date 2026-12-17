@@ -76,14 +76,34 @@ button,select,input,textarea{font:inherit;color:inherit}
 #p-team .stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 #p-team .stat b{display:block;font-family:var(--f-display);font-size:24px;line-height:1.1}
 #p-team .stat span{font-size:12px;color:var(--muted)}
-details.tree{border-top:1px solid var(--line);padding:8px 0}
-details.tree summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:14px;list-style:none}
+details.tree{border:1px solid var(--line);border-radius:12px;background:var(--surface);margin:8px 0;overflow:hidden}
+details.tree[open]{border-color:var(--amber-hi)}
+details.tree summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2fr) minmax(180px,1.2fr);gap:10px 14px;align-items:center;padding:12px 14px}
 details.tree summary::-webkit-details-marker{display:none}
-details.tree summary .tv{margin-left:auto;font-family:var(--f-display);font-weight:700;font-size:18px;color:var(--amber-hi)}
-details.tree summary .tv small{font-size:11px;color:var(--muted);font-weight:600}
-.tree-body{display:grid;gap:8px;padding:8px 0 4px}
-.tree-body .leaves{display:flex;flex-wrap:wrap;gap:4px}
-.tree-body .chain{display:flex;flex-wrap:wrap;gap:6px}
+details.tree summary:hover{background:var(--sunk)}
+.tsum-who{display:flex;gap:8px;align-items:center}.tsum-who>span:last-child{display:grid}.tsum-who small{font-size:12px}
+.tsum-got{font-size:14px;line-height:1.35}
+.tsum-val{display:grid;gap:3px}
+.tbar{display:block;height:6px;border-radius:3px;background:var(--sunk);overflow:hidden}.tbar i{display:block;height:100%;border-radius:3px}
+.tbar .then{background:var(--muted);opacity:.55}.tbar .nowup{background:var(--good)}.tbar .nowdn{background:var(--bad)}
+.tnums{font-size:13px}
+.ttl{list-style:none;margin:0;padding:6px 14px 14px 14px;border-top:1px solid var(--line)}
+.tstep{position:relative;padding:10px 0 10px 26px}
+.tstep::before{content:"";position:absolute;left:6px;top:0;bottom:0;width:2px;background:var(--line)}
+.tstep.start::before{top:18px}.tstep.end::before{bottom:calc(100% - 18px)}
+.tdot{position:absolute;left:0;top:13px;width:14px;height:14px;border-radius:50%;background:var(--surface);border:3px solid var(--muted)}
+.tstep.start .tdot{border-color:var(--blue)}.tstep.end .tdot{border-color:var(--amber-hi);background:var(--amber-hi)}
+.tcontent{display:grid;gap:6px}
+.tdate{font-family:var(--f-display);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:var(--amber)}
+.tswap{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
+.tarrow{font-size:20px;color:var(--muted)}
+.tside{display:flex;flex-wrap:wrap;gap:4px}
+.tchip{display:inline-block;font-size:13px;padding:3px 8px;border-radius:6px;background:var(--chip);border:1px solid transparent}
+.tchip.out{background:var(--bad-bg);color:var(--bad);text-decoration:line-through;text-decoration-thickness:1px}
+.tchip.in{background:var(--good-bg);color:var(--good)}
+.tchip.keep{background:var(--amber-bg);border-color:var(--amber-hi);font-weight:600}.tchip em{font-style:normal;font-weight:500;opacity:.8;font-size:12px}
+.tcontent .btn{justify-self:start}
+@media (max-width:600px){details.tree summary{grid-template-columns:1fr;gap:6px}.tswap{grid-template-columns:1fr;gap:4px}.tarrow{transform:rotate(90deg);justify-self:start}}
 .built{display:grid;gap:12px}
 .built .pct{display:block;width:100%;height:8px;border-radius:4px;background:var(--sunk);overflow:hidden;margin:4px 0}
 .built .pct i{display:block;height:100%;background:var(--amber-hi)}
@@ -290,6 +310,6 @@ details.tdet table td,details.tdet table th{font-size:13px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js?v=15"></script>
-<script src="app.js?v=33"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>

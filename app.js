@@ -71,8 +71,13 @@ async function live(){
 
 /* ---------------- dynasty values ---------------- */
 function ktcValue(name,oneQB){ if(!KTCV) return null; return (oneQB?KTCV.map1:KTCV.map)[norm(name)]||0; }
+let PSLOT=null;
+function pickSlotVal(y,r,name,oneQB){ // a used pick is worth what its slot is worth on KTC (Early/Mid/Late in its round), never the player it became
+  if(!KTCV||r>4) return 0; if(!PSLOT){ PSLOT={}; if(LEDGER) LEDGER.drafts.forEach(d=>{ if(d[6]==='rookie') PSLOT[`${d[0]}|${d[1]}|${norm(lname(d[5])[0])}`]=((d[2]-1)%N)+1; }); }
+  const sl=PSLOT[`${y}|${r}|${norm(name)}`], tier=sl==null?'Mid':sl<=3?'Early':sl<=7?'Mid':'Late';
+  return (oneQB?KTCV.picks1:KTCV.picks)[`${C.season+1} ${tier} ${ROUNDS[r-1]}`]||0; }
 function itemValue(it,oneQB){ // "Name (POS)", "2025 R1 → Name (POS)", "2028 R2 (handle)"
-  let m=it.match(/^\d{4} R\d → (.+) \([A-Z]+\)$/); if(m) return ktcValue(m[1],oneQB);
+  let m=it.match(/^(\d{4}) R(\d) → (.+) \([A-Z?]+\)$/); if(m) return pickSlotVal(+m[1],+m[2],m[3],oneQB);
   m=it.match(/^(\d{4}) R(\d) \(/); if(m){ const y=+m[1], r=+m[2]; return y>C.season? ((oneQB?KTCV.picks1:KTCV.picks)[`${y} Mid ${['1st','2nd','3rd','4th'][r-1]}`]||0) : 0; }
   m=it.match(/^(.+) \([A-Z?]+\)$/); if(m) return ktcValue(m[1],oneQB);
   return 0; }
@@ -116,12 +121,8 @@ function seriesFrom(ser,startN){ return ser?ser.filter(p=>p[0]>=startN).map(p=>p
 function avgItem(it,ts,oneQB){
   const now=itemValue(it,oneQB); if(!KHIST) return now;
   const key=oneQB?'q':'sf', tN=yymmdd(new Date(ts*1000));
-  let m=it.match(/^(\d{4}) R(\d) → (.+) \([A-Z]+\)$/);
-  if(m){ const y=+m[1], r=+m[2], h=KHIST.players[m[3]]; const dd=draftDay(y);
-    const post=h?seriesFrom(h[key],Math.max(tN,yymmdd(dd))):[];
-    const preWeeks=Math.max(0,Math.round((dd-ts*1000)/(7*864e5)));
-    const generic=(oneQB?KTCV.picks1:KTCV.picks)[`${C.season+1} Mid ${ROUNDS[r-1]}`]||0;
-    const pts=[...post,now]; return (preWeeks*generic+pts.reduce((a,b)=>a+b,0))/(preWeeks+pts.length); }
+  let m=it.match(/^(\d{4}) R(\d) → (.+) \([A-Z?]+\)$/);
+  if(m) return pickSlotVal(+m[1],+m[2],m[3],oneQB);
   m=it.match(/^(\d{4}) R(\d) \(/);
   if(m){ const h=KHIST.picks[`${m[1]} Mid ${ROUNDS[+m[2]-1]}`]; if(!h) return now; if(+m[1]<=C.season){ const end=yymmdd(draftDay(+m[1])); const pts=seriesFrom(h[key],tN).length?h[key].filter(p=>p[0]>=tN&&p[0]<=end).map(p=>p[1]):[]; return pts.length?mean(pts):now; } const pts=[...seriesFrom(h[key],tN),now]; return mean(pts); }
   m=it.match(/^(.+) \([A-Z?]+\)$/);
@@ -348,23 +349,36 @@ function holds(o,a){ if(a.startsWith('p:')) return (S.rosters&&S.rosters[o]||[])
 const curVal=a=>{ const it=aItem(a); if(a.startsWith('k:')&&!LEDGER.pickPlayer[a]&&+a.split(':')[1]<=C.season) return 0; return itemValue(it,false)||0; };
 const tsVal=(a,ts)=>{ const it=aItem(a); return valueAt(it,ts,oneQBAt(ts))??itemValue(it,oneQBAt(ts))??0; };
 function growTree(o,got,ts0){ // follow what a team received as it keeps flipping it; credit splits by value at the time
-  const X=ledgerIndex(), leaves={}, chain=new Set(); const q=got.map(a=>[a,1,ts0,0]);
+  const X=ledgerIndex(), leaves={}, chain=new Set(), steps={}; const q=got.map(a=>[a,1,ts0,0]);
   while(q.length){ const [a,w,after,d]=q.shift(); const pp=a.startsWith('k:')?LEDGER.pickPlayer[a]:null, ids=pp?[a,'p:'+pp]:[a];
     let nx=null; ids.forEach(id=>(X.gave[o+'|'+id]||[]).forEach(([t,i])=>{ if(t>after&&(!nx||t<nx[0])) nx=[t,i]; }));
     if(nx&&d<15&&w>=.03){ const [t,i]=nx; if(w>=.2) chain.add(t); const side=LEDGER.trades[i][2].find(x=>x[0]===o); const vs=side[2].map(g=>Math.max(1,tsVal(g,t))), tot=vs.reduce((x,y)=>x+y,0);
-      const me=side[2].findIndex(g=>ids.includes(g)), share=me<0?1/side[2].length:vs[me]/tot; side[1].forEach(r=>q.push([r,w*share,t,d+1])); continue; }
+      const me=side[2].findIndex(g=>ids.includes(g)), share=me<0?1/side[2].length:vs[me]/tot; side[1].forEach(r=>q.push([r,w*share,t,d+1]));
+      if(w>=.2){ const st=steps[t]=steps[t]||{t,i,sent:new Set(),got:side[1],to:LEDGER.trades[i][2].filter(x=>x[0]!==o).map(x=>x[0]),w:0,sentV:0,gotV:side[1].reduce((x,r)=>x+Math.max(0,tsVal(r,t)),0)}; st.sent.add(me<0?a:side[2][me]); st.w=Math.max(st.w,w); st.sentV+=me<0?0:vs[me]; }
+      continue; }
     const id=pp?'p:'+pp:a, held=holds(o,id)||holds(o,a); const k=held?id:a; const L=leaves[k]=leaves[k]||{a:k,w:0,held}; L.w+=w; }
   const ls=Object.values(leaves).map(l=>({...l,v:l.held?l.w*curVal(l.a):0})).sort((x,y)=>y.v-x.v);
-  return {o,ts:ts0,got,chain:[...chain].sort(),leaves:ls,now:ls.reduce((x,l)=>x+l.v,0),start:got.reduce((x,a)=>x+tsVal(a,ts0),0)}; }
+  return {o,ts:ts0,got,steps:Object.values(steps).sort((x,y)=>x.t-y.t).map(x=>({...x,sent:[...x.sent]})),chain:[...chain].sort(),leaves:ls,now:ls.reduce((x,l)=>x+l.v,0),start:got.reduce((x,a)=>x+tsVal(a,ts0),0)}; }
 function allTrees(){ const X=ledgerIndex(); if(!X) return []; if(X.trees) return X.trees;
   X.trees=LEDGER.trades.flatMap(t=>t[2].filter(sd=>sd[0]<N&&sd[1].length).map(sd=>growTree(sd[0],sd[1],t[0]))).filter(tr=>tr.chain.length>=1); return X.trees; }
-function treeHTML(tr,open){ const top=tr.leaves.filter(l=>l.held&&l.v>=50).slice(0,6), gone=tr.leaves.filter(l=>!l.held);
-  const d=new Date(tr.ts*1000).toLocaleDateString('en-US',{month:'short',year:'numeric'});
-  return `<details class="tree" ${open?'open':''}><summary><span class="badge">${abbr(tr.o)}</span> <b>${esc(short(tr.o))}</b> <span class="muted">got</span> ${esc(tr.got.slice(0,3).map(aShort).join(', '))}${tr.got.length>3?` <span class="muted">+${tr.got.length-3} more</span>`:''} <span class="muted">· ${d} · ${tr.chain.length} flip${tr.chain.length===1?'':'s'} later</span><span class="tv">${f0(tr.now)} <small>KTC now</small></span></summary>
-    <div class="tree-body"><div class="note">Worth about ${f0(tr.start)} when acquired. Share of each piece below is the part of the original deal it traces back to, split by KTC value at each trade.</div>
-    ${top.length?`<div class="leaves">${top.map(l=>`<span class="chip">${esc(aShort(l.a))} <span class="muted">${l.w<.995?Math.round(l.w*100)+'% · ':''}${f0(l.v)}</span></span>`).join("")}</div>`:'<div class="note">Nothing left on the roster. All of it got flipped, cut or retired.</div>'}
-    ${gone.length?`<div class="note" style="margin-top:4px">Gone along the way: ${esc(gone.slice(0,8).map(l=>aShort(l.a)).join(', '))}${gone.length>8?` and ${gone.length-8} more`:''}</div>`:''}
-    <div class="chain">${tr.chain.map(t=>`<button class="btn sm" data-open-trade="${t}">${new Date(t*1000).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'2-digit'})}</button>`).join("")}</div></div></details>`; }
+function treeHTML(tr,open){ const held=tr.leaves.filter(l=>l.held&&l.v>=50), gone=tr.leaves.filter(l=>!l.held);
+  const dt=t=>new Date(t*1000).toLocaleDateString('en-US',{month:'short',year:'numeric'}), ch=(a,cls,extra)=>`<span class="tchip ${cls||''}">${esc(aShort(a))}${extra||''}</span>`;
+  const pctChg=tr.start>0?(tr.now-tr.start)/tr.start:0, up=pctChg>=0, maxV=Math.max(tr.start,tr.now,1);
+  const steps=tr.steps.map(st=>`<li class="tstep"><div class="tdot"></div><div class="tcontent"><div class="tdate">${dt(st.t)} · flipped to ${esc(st.to.map(short).join(' & '))}</div>
+      <div class="tswap"><div class="tside out">${st.sent.map(x=>ch(x,'out')).join("")}</div><div class="tarrow" aria-hidden="true">→</div><div class="tside in">${st.got.slice(0,5).map(x=>ch(x,'in')).join("")}${st.got.length>5?`<span class="muted" style="font-size:12px">+${st.got.length-5}</span>`:''}</div></div>
+      <button class="btn sm" data-open-trade="${st.t}">Trade details</button></div></li>`).join("");
+  return `<details class="tree" ${open?'open':''}><summary>
+    <span class="tsum-who"><span class="badge">${abbr(tr.o)}</span><span><b>${esc(short(tr.o))}</b><small class="muted">${dt(tr.ts)} · ${tr.chain.length} flip${tr.chain.length===1?'':'s'}</small></span></span>
+    <span class="tsum-got">${tr.got.slice(0,3).map(a=>esc(aShort(a))).join(', ')}${tr.got.length>3?` <span class="muted">+${tr.got.length-3}</span>`:''}</span>
+    <span class="tsum-val"><span class="tbar"><i style="width:${tr.start/maxV*100}%" class="then"></i></span><span class="tbar"><i style="width:${tr.now/maxV*100}%" class="${up?'nowup':'nowdn'}"></i></span><span class="num tnums">${f0(tr.start)} → <b>${f0(tr.now)}</b> <span class="${up?'up':'down'}">${up?'+':'−'}${Math.round(Math.abs(pctChg)*100)}%</span></span></span></summary>
+    <ol class="ttl">
+      <li class="tstep start"><div class="tdot"></div><div class="tcontent"><div class="tdate">${dt(tr.ts)} · got in a trade${(()=>{ const T=LEDGER.trades.find(x=>x[0]===tr.ts); const fr=T?T[2].filter(x=>x[0]!==tr.o).map(x=>short(x[0])):[]; return fr.length?' with '+esc(fr.join(' & ')):''; })()}</div><div class="tside in">${tr.got.map(a=>ch(a,'in')).join("")}</div><div class="note">Worth about ${f0(tr.start)} at the time.</div></div></li>
+      ${steps}
+      <li class="tstep end"><div class="tdot"></div><div class="tcontent"><div class="tdate">Today</div>
+        ${held.length?`<div class="tside in">${held.slice(0,8).map(l=>ch(l.a,'keep',` <em>${f0(l.v)}${l.w<.995?` · ${Math.round(l.w*100)}%`:''}</em>`)).join("")}</div>`:'<div class="note">Nothing left. All of it was flipped, cut or retired.</div>'}
+        ${gone.length?`<div class="note" style="margin-top:6px">Lost along the way: ${esc(gone.slice(0,6).map(l=>aShort(l.a)).join(', '))}${gone.length>6?` +${gone.length-6} more`:''}</div>`:''}
+        ${held.some(l=>l.w<.995)?'<div class="note" style="margin-top:4px;font-size:12px">A % means only part of that player traces back to this deal, because other assets went out in the same trade.</div>':''}</div></li>
+    </ol></details>`; }
 function origins(o){ if(!LEDGER||!LEDGER.origins[o]||!KTCV) return null; const out={draft:{n:0,v:0,p:[]},trade:{n:0,v:0,p:[]},wire:{n:0,v:0,p:[]},original:{n:0,v:0,p:[]}};
   LEDGER.origins[o].forEach(([pid,how,ts,season,x])=>{ const n=lname(pid); if(!['QB','RB','WR','TE'].includes(n[1])) return; const v=ktcValue(n[0])||0; const k=how==='draft'||how==='startup'?'draft':how==='trade'?'trade':(how==='waiver'||how==='free_agent'||how==='commish')?'wire':'original';
     out[k].n++; out[k].v+=v; out[k].p.push({n:n[0],v,how,season,from:how==='trade'?x:null}); });
@@ -536,7 +550,7 @@ function valueAt(it,ts,oneQB){ // KTC value on the day of the trade
   if(!KHIST) return null; const key=oneQB?'q':'sf', tN=yymmdd(new Date(ts*1000));
   const at=ser=>{ if(!ser||!ser.length) return null; const p=ser.find(x=>x[0]>=tN); return p?p[1]:ser[ser.length-1][1]; };
   let m=it.match(/^(\d{4}) R(\d) → (.+) \([A-Z]+\)$/);
-  if(m){ if(new Date(ts*1000)<draftDay(+m[1])) return (oneQB?KTCV.picks1:KTCV.picks)[`${C.season+1} Mid ${ROUNDS[+m[2]-1]}`]||null; const h=KHIST.players[m[3]]; return h?at(h[key]):null; }
+  if(m) return pickSlotVal(+m[1],+m[2],m[3],oneQB)||null;
   m=it.match(/^(\d{4}) R(\d) \(/); if(m){ const h=KHIST.picks[`${m[1]} Mid ${ROUNDS[+m[2]-1]}`]; return h?at(h[key]):null; }
   m=it.match(/^(.+) \([A-Z?]+\)$/); if(m){ const h=KHIST.players[m[1]]; return h?at(h[key]):null; }
   return null; }
@@ -563,7 +577,7 @@ R.trades=function(el){ const seasons=[...new Set(TRADES.map(t=>t[0]))].sort((a,b
   ${treesCard()}
   <details class="card"><summary style="cursor:pointer;font-weight:600">How trades are graded</summary><ul style="margin:10px 0 0;padding-left:18px;display:grid;gap:6px">
     <li>Every player and pick is valued at its average KTC value from the trade date to today, so a deal is judged on the whole stretch since it happened, not just the day it was made or today.</li>
-    <li>Picks count at a typical value for their round until they're used, then as the player taken.</li>
+    <li>Picks are graded as picks: KTC's current value for that slot (early, mid or late in the round, based on where it landed). A pick never turns into the player taken, so nobody gets credit or blame for a draft that happened after the deal. How each pick turned out shows in the trade details, the trade trees and the draft results.</li>
     <li>Trades before the league voted in superflex (June 1, 2021) use KTC's 1QB values.</li>
     <li>Two-team trades get KTC's own trade-calculator value adjustment: the side that got the best player is credited for consolidating, so a pile of depth pieces doesn't win automatically. KTC has no adjustment for 3+ team deals, so those compare each side with the average of the others.</li>
     <li>Joke trades and quick do-overs are left out and listed at the bottom.</li></ul></details>
@@ -609,10 +623,10 @@ function tradeDetail(ts){ const t=TRADES.find(x=>x[2]===ts); if(!t) return ''; c
   const chat=LORE&&LORE.tradeChat&&LORE.tradeChat[String(ts)];
   const rows=t[3].map((s,i)=>{ const items=s[2]?s[2].split('; '):[];
     return `<tr><th colspan="4" style="text-align:left;padding-top:10px">${esc(short(s[0]))} received <span class="${nets[i]>0?'up':nets[i]<0?'down':'muted'}" style="font-weight:700">${sgn(nets[i])}</span></th></tr>`+
-      items.map(it=>{ const then=valueAt(it,ts,q1), avg=avgItem(it,ts,q1), now=itemValue(it,q1); return `<tr><td>${esc(it)}</td><td class="r num">${then==null?'—':f0(then)}</td><td class="r num"><b>${f0(avg)}</b></td><td class="r num">${f0(now)}</td></tr>`; }).join("")+
+      items.map(it=>{ const then=valueAt(it,ts,q1), avg=avgItem(it,ts,q1), now=itemValue(it,q1); const bm=it.match(/^\d{4} R\d → (.+) \([A-Z?]+\)$/), became=bm?ktcValue(bm[1]):null; return `<tr><td>${esc(it)}${bm?`<div class="note" style="font-size:12px">Graded as the pick. In hindsight he's worth ${f0(became||0)} today.</div>`:''}</td><td class="r num">${then==null?'—':f0(then)}</td><td class="r num"><b>${f0(avg)}</b></td><td class="r num">${f0(now)}</td></tr>`; }).join("")+
       `<tr><td class="note">Total${s[4]>0?` + KTC adjustment ${f0(s[4])}`:''}</td><td></td><td class="r num"><b>${f0(s[1]+(s[4]||0))}</b></td><td></td></tr>`; }).join("");
   return `<div class="tw"><table><thead><tr><th>Asset</th><th class="r">At trade</th><th class="r">Average</th><th class="r">Today</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="note" style="margin:8px 0 0">${q1?'KTC 1QB values (made before the superflex switch).':'KTC superflex values.'} "Average" is what the grade uses. Picks show a typical pick value until they're used.</p>
+  <p class="note" style="margin:8px 0 0">${q1?'KTC 1QB values (made before the superflex switch).':'KTC superflex values.'} "Average" is what the grade uses. Picks are graded as picks: KTC's value for that slot (early, mid or late in the round), not the player they turned into.</p>
   ${chat?`<div style="margin-top:10px"><div class="kicker" style="font-size:12px;margin-bottom:4px">From the league chat</div>${chat.map(c=>`<blockquote style="margin:6px 0;padding:6px 10px;border-left:3px solid var(--amber);background:var(--sunk);border-radius:4px">${esc(c)}</blockquote>`).join("")}</div>`:''}`; }
 document.addEventListener('toggle',e=>{ const d=e.target; if(!(d instanceof HTMLDetailsElement)||!d.classList.contains('tdet')||!d.open) return; const b=d.querySelector('.tdet-body'); if(b&&!b.dataset.done){ b.innerHTML=tradeDetail(+b.dataset.ts); b.dataset.done=1; } },true);
 
