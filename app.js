@@ -934,7 +934,7 @@ function renderAuth(){ const a=$('auth'); if(!a) return; if(!ST.on){ a.innerHTML
   const t=ST.members[ST.uid]; a.innerHTML=`${ST.user.photoURL?`<img src="${esc(ST.user.photoURL)}" alt="">`:''}<span style="font-size:13px">${esc(t&&t.team!=null?short(t.team):(ST.user.displayName||'Signed in'))}</span><button class="btn" id="so">Sign out</button>`; $('so').onclick=()=>FB.auth.signOut(); }
 const isMember=()=>ST.uid&&ST.members[ST.uid]&&ST.members[ST.uid].team!=null;
 function gate(){ if(!ST.on) return `<div class="notice">Sign-in isn't set up yet. The commissioner is turning it on soon.</div>`;
-  if(!ST.user) return `<div class="notice">Sign in with Google (top right) and claim your team to make picks, vote and post on the trade block.</div>`;
+  if(!ST.user) return `<div class="notice">Sign in with Google at the top of the page and claim your team to make picks, vote and post on the trade block.</div>`;
   if(!isMember()) return claimBox(true); return ""; }
 function claimBox(first){ if(!ST.user) return ""; const mine=ST.members[ST.uid]&&ST.members[ST.uid].team;
   return `<div class="card" style="display:flex;gap:12px;align-items:end;flex-wrap:wrap"><label>${first?'Claim your team to get started':'Your team'}<select id="claim"><option value="">Choose your team</option>${[...Array(N).keys()].map(i=>{const taken=ST.claims[i]&&ST.claims[i]!==ST.uid;return `<option value="${i}" ${mine===i?'selected':''} ${taken?'disabled':''}>${esc(NAME(i))}${taken?' (claimed)':''}</option>`}).join("")}</select></label><span class="note">Each team can be claimed once. Picked the wrong one? Ask the commissioner to free it up.</span></div>`; }
