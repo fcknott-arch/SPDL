@@ -1,5 +1,38 @@
 {
- "gen": "2026-12-17T03:39:34.369496+00:00",
+ "gen": "2026-12-17T03:43:41.420288+00:00",
  "players": "ok",
- "ktc": "failed: RuntimeError: KTC player list not found (344921 bytes)"
+ "ktc": "ok",
+ "ktc_count": [
+  459,
+  36
+ ],
+ "ktc_top": [
+  [
+   "Jahmyr Gibbs",
+   "RB",
+   "DET",
+   24.7,
+   9999,
+   9996,
+   "jahmyr-gibbs-1415"
+  ],
+  [
+   "Jaxon Smith-Njigba",
+   "WR",
+   "SEA",
+   24.8,
+   9994,
+   9996,
+   "jaxon-smith-njigba-1437"
+  ],
+  [
+   "Josh Allen",
+   "QB",
+   "BUF",
+   30.6,
+   9441,
+   7676,
+   "josh-allen-365"
+  ]
+ ]
 }
