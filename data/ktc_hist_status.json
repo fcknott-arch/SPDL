@@ -1,9 +1,9 @@
 {
- "gen": "2026-12-17T03:48:33.968878+00:00",
+ "gen": "2026-12-17T04:05:12.041205+00:00",
  "names": 406,
- "slugs_indexed": 839,
+ "slugs_indexed": 1334,
  "players": 393,
- "picks": 0,
+ "picks": 11,
  "missing": [
   "Adam Humphries",
   "Anthony Jones",
@@ -21,17 +21,6 @@
   "2024 Mid 1st",
   "2024 Mid 2nd",
   "2024 Mid 3rd",
-  "2024 Mid 4th",
-  "2027 Mid 1st",
-  "2027 Mid 2nd",
-  "2027 Mid 3rd",
-  "2027 Mid 4th",
-  "2028 Mid 1st",
-  "2028 Mid 2nd",
-  "2028 Mid 3rd",
-  "2028 Mid 4th",
-  "2029 Mid 1st",
-  "2029 Mid 2nd",
-  "2029 Mid 3rd"
+  "2024 Mid 4th"
  ]
 }
