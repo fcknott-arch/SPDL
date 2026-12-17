@@ -74,6 +74,8 @@ def slug_index():
         for p in json.loads((OUT / "ktc.json").read_text()).get("players", []):
             if len(p) > 6 and p[6]:
                 pool.append({"playerName": p[0], "slug": p[6]})
+        for n, sl in json.loads((OUT / "ktc.json").read_text()).get("pickSlugs", {}).items():
+            pool.append({"playerName": n, "slug": sl})
     except Exception as e:
         print("ktc.json slugs skipped:", e)
     print("player pool:", len(pool))
@@ -84,6 +86,7 @@ def slug_index():
                 slug = re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", p["playerName"].lower())).strip("-") + "-" + str(p["playerID"])
             if slug:
                 idx[norm(p["playerName"])] = slug
+                idx["@" + p["playerName"]] = slug   # exact name: pick names like "2027 Mid 1st" collide once digits are stripped
     return idx
 
 def weekly(series):
@@ -116,7 +119,7 @@ def main():
     idx = slug_index()
     out = {"gen": datetime.datetime.now(datetime.timezone.utc).isoformat(), "players": {}, "picks": {}, "missing": []}
     for n in names + picks:
-        slug = MANUAL.get(n) or idx.get(norm(n))
+        slug = MANUAL.get(n) or idx.get("@" + n) or (None if re.match(r"^\d{4} ", n) else idx.get(norm(n)))
         h = history(slug) if slug else None
         if h:
             (out["picks"] if n in picks else out["players"])[n] = h

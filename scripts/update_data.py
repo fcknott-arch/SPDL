@@ -78,19 +78,21 @@ def ktc_crawl(seed_html, max_pages=320, target=520):
 
 def ktc():
     arr = ktc_pool()
-    plist, picks, picks1 = [], {}, {}
+    plist, picks, picks1, pick_slugs = [], {}, {}, {}
     for p in arr:
         v = (p.get("superflexValues") or {}).get("value") or p.get("value") or 0
         v1 = (p.get("oneQBValues") or {}).get("value") or 0
         if p.get("position") == "RDP":
             picks[p["playerName"]] = v
             picks1[p["playerName"]] = v1
+            if p.get("slug"):
+                pick_slugs[p["playerName"]] = p["slug"]
         else:
             # [name, pos, team, age, superflex value, 1QB value, KTC page slug]
             plist.append([p["playerName"], p.get("position"), p.get("team"), p.get("age"), v, v1, p.get("slug")])
     if len(plist) < 200:
         raise RuntimeError(f"Only {len(plist)} KTC players parsed; refusing to overwrite")
-    (OUT / "ktc.json").write_text(json.dumps({"gen": now, "players": plist, "picks": picks, "picks1qb": picks1}, separators=(",", ":")))
+    (OUT / "ktc.json").write_text(json.dumps({"gen": now, "players": plist, "picks": picks, "picks1qb": picks1, "pickSlugs": pick_slugs}, separators=(",", ":")))
     print("ktc players:", len(plist), "picks:", len(picks))
 
 if __name__ == "__main__":
