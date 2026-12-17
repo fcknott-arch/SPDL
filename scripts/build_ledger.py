@@ -64,14 +64,30 @@ for lg in leagues:
         if d.get("status") != "complete":
             continue
         picks = get(f"draft/{d['draft_id']}/picks") or []
-        slot_rid = {int(k): v for k, v in (d.get("slot_to_roster_id") or {}).items()}
         dseason = int(d.get("season") or season)
         rounds = int((d.get("settings") or {}).get("rounds") or 0)
         startup = rounds > 8
+        teams = len(rosters)
+        # skip mock/test drafts: every pick must come from a real roster and the board must be full
+        if not picks or any((season, p.get("roster_id")) not in rid_owner for p in picks) or (not startup and len(picks) != rounds * teams):
+            print("skipping draft", d["draft_id"], dseason, len(picks), "picks")
+            continue
+        # original owner of each draft column: draft_order (user -> slot) when present, otherwise the roster
+        # that shows up most often in that column (teams usually keep at least one of their own picks)
+        col_owner = {slot: oidx(uid) for uid, slot in (d.get("draft_order") or {}).items()}
+        for k, v in (d.get("slot_to_roster_id") or {}).items():
+            col_owner.setdefault(int(k), rid_owner.get((season, v)))
+        cols = {}
+        for p in picks:
+            cols.setdefault(p.get("draft_slot"), []).append(rid_owner.get((season, p.get("roster_id"))))
+        for slot, owners in cols.items():
+            if col_owner.get(slot) is None:
+                taken = set(v for v in col_owner.values() if v is not None)
+                ranked = sorted(set(owners), key=lambda x: -owners.count(x))
+                col_owner[slot] = next((x for x in ranked if x not in taken), ranked[0])
         for p in picks:
             rnd, slot = p.get("round"), p.get("draft_slot")
-            orig_rid = slot_rid.get(slot, p.get("roster_id"))
-            orig = rid_owner.get((season, orig_rid))
+            orig = col_owner.get(slot)
             by = oidx(p.get("picked_by")) if p.get("picked_by") else rid_owner.get((season, p.get("roster_id")))
             pid = p.get("player_id")
             if not pid:
@@ -166,7 +182,7 @@ for o, pids in cur_rosters.items():
     out = []
     for pid in pids:
         a = "p:" + pid
-        out.append([pid] + (acq.get((a, o)) or ["unknown"]))
+        out.append([pid] + (acq.get((a, o)) or ["original"]))
     origins[str(o)] = out
 
 # ---- 4. trade trees
