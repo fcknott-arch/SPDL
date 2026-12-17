@@ -64,16 +64,18 @@ def slug_index():
         for s in re.findall(r"players/([a-z0-9-]+)", t):
             idx.setdefault(norm(re.sub(r"-\d+$", "", s)), s)
     pool = []
-    try:
-        pool = json.loads(get("/dynasty-rankings/player-pool?sr=2") or "[]")
-    except Exception as e:
-        print("player-pool failed:", e)
-    if not pool:
+    if True:
         t = get("/dynasty-rankings?page=0&filters=QB|WR|RB|TE|RDP&format=2") or ""
         m = re.search(r'id=["\']ktc-players["\'][^>]*>(.*?)</script>', t, re.S)
         if m:
             raw = m.group(1)
             pool = json.loads(htmllib.unescape(raw) if raw.lstrip().startswith("&") else raw)
+    try:  # slugs found by the daily refresh (it walks KTC player pages)
+        for p in json.loads((OUT / "ktc.json").read_text()).get("players", []):
+            if len(p) > 6 and p[6]:
+                pool.append({"playerName": p[0], "slug": p[6]})
+    except Exception as e:
+        print("ktc.json slugs skipped:", e)
     print("player pool:", len(pool))
     if True:
         for p in pool:
