@@ -49,6 +49,7 @@ async function live(){
   S.cur={season:+lg.season,pws,pteams:lg.settings.playoff_teams,lastW,weeks:weeks.slice(0,Math.max(pws-1,lastW))};
   S.curAll=weeks; // includes playoff weeks
   // bracket results already decided
+  S.status=lg.status; const fin=(wb||[]).find(b=>b.p===1); S.champ=fin&&fin.w!=null?m[fin.w]:null; S.runner=fin&&fin.l!=null?m[fin.l]:null;
   DECIDED={}; (wb||[]).forEach(b=>{ if(b.w!=null&&b.t1!=null&&b.t2!=null){ const a=m[b.t1],c=m[b.t2]; DECIDED[[a,c].sort().join('-')]=m[b.w]; } });
   // future pick ownership
   const season=+lg.season, fut={}; for(let y=season+1;y<=season+3;y++){ fut[y]={}; for(let r=1;r<=4;r++) fut[y][r]=Array.from({length:10},(_,i)=>i); }
@@ -221,17 +222,44 @@ function bar(p,cls){const on=p>=0.7&&cls!=='amber';return `<span class="pct ${cl
 function lockTime(w){ return S.locks[w]||Infinity; }
 
 /* ---------------- tabs ---------------- */
-const TABS=[["week","This Week"],["odds","Playoff Odds"],["luck","Luck & Lineups"],["trades","Trade Ledger"],["dynasty","Dynasty"],["future","Next 4 Years"],["history","History"],["drafts","Drafts"],["whatif","What Ifs"],["pickem","Pick'em"],["polls","Polls"],["block","Trade Block"],["commish","Commish"]];
+const TABS=[["offseason","Offseason"],["week","This Week"],["odds","Playoff Odds"],["luck","Luck & Lineups"],["trades","Trade Ledger"],["dynasty","Dynasty"],["future","Next 4 Years"],["history","History"],["drafts","Drafts"],["whatif","What Ifs"],["pickem","Pick'em"],["polls","Polls"],["block","Trade Block"],["commish","Commish"]];
 const R={};
-function current(){ const h=(location.hash||"").slice(1); return TABS.some(t=>t[0]===h)?h:"week"; }
-function renderNav(){ const cur=current(); $('tabs').innerHTML=TABS.map(([id,l])=>`<a href="#${id}" ${id===cur?'aria-current="page"':''}>${l}${(id==='pickem'&&NEXTW&&Date.now()<lockTime(NEXTW))?'<span class="dot" title="Picks open"></span>':''}</a>`).join(""); }
-function show(){ if(!S) return; renderNav(); const cur=current(); const m=$('main'); m.innerHTML=`<section class="panel" id="p-${cur}"></section>`; try{ R[cur]($('p-'+cur)); }catch(e){ console.error(e); m.innerHTML=`<div class="notice">Something went wrong drawing this tab. Reload the page to try again.</div>`; } }
+const SEASON_ONLY=new Set(["week","odds","pickem"]), OFF_ONLY=new Set(["offseason"]);
+const OFF_ORDER=["offseason","dynasty","trades","block","future","drafts","history","luck","whatif","polls","commish"];
+function modePref(){ try{ return localStorage.getItem('spdl_mode')||'auto'; }catch(e){ return 'auto'; } }
+function autoMode(){ return (S&&(S.status==='complete'||S.champ!=null))?'off':'in'; }
+function mode(){ const p=modePref(); return p==='in'||p==='off'?p:autoMode(); }
+function tabsNow(){ return mode()==='off'?OFF_ORDER.map(id=>TABS.find(t=>t[0]===id)):TABS.filter(t=>!OFF_ONLY.has(t[0])); }
+function current(){ const h=(location.hash||"").slice(1); return TABS.some(t=>t[0]===h)?h:(mode()==='off'?"offseason":"week"); }
+function renderNav(){ const cur=current(); $('tabs').innerHTML=tabsNow().map(([id,l])=>`<a href="#${id}" ${id===cur?'aria-current="page"':''}>${l}${(id==='pickem'&&NEXTW&&Date.now()<lockTime(NEXTW))?'<span class="dot" title="Picks open"></span>':''}</a>`).join(""); }
+function show(){ if(!S) return; renderNav(); renderMode(); const cur=current(); const m=$('main'); m.innerHTML=`<section class="panel" id="p-${cur}"></section>`; try{ R[cur]($('p-'+cur)); }catch(e){ console.error(e); m.innerHTML=`<div class="notice">Something went wrong drawing this tab. Reload the page to try again.</div>`; } }
 window.addEventListener('hashchange',()=>{show(); window.scrollTo({top:0});});
+function renderMode(){ const el=$('modesw'); if(!el) return; const p=modePref(), a=autoMode();
+  el.innerHTML=`<span>View</span>`+[['auto',`Auto (${a==='off'?'offseason':'in season'})`],['in','In season'],['off','Offseason']].map(([v,l])=>`<button type="button" data-mode="${v}" aria-pressed="${p===v}">${l}</button>`).join(""); }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-mode]'); if(!b) return; try{ localStorage.setItem('spdl_mode',b.dataset.mode); }catch(x){}
+  const cur=(location.hash||"").slice(1), hidden=mode()==='off'?SEASON_ONLY.has(cur):OFF_ONLY.has(cur); header(); if(hidden||!cur) location.hash=mode()==='off'?'offseason':'week'; else show(); });
 function header(){ const top=STAND[0];
-  $('scorebug').innerHTML=`<div><b>${C.season}</b><span>Season</span></div><div><b>${NEXTW?('WK '+NEXTW):'POST'}</b><span>Up next</span></div><div><b>${abbr(top)}</b><span>No. 1 seed</span></div>`;
+  if(mode()==='off'){ const c=S.champ, d1=DORDER?DORDER[0]:null, f=S.fut&&S.fut[C.season+1], o1=d1!=null&&f?f[1][d1]:d1;
+    $('scorebug').innerHTML=`<div><b>${C.season+1}</b><span>Offseason</span></div><div><b>${c!=null?abbr(c):'TBD'}</b><span>${C.season} champ</span></div><div><b>${o1!=null?abbr(o1):'—'}</b><span>Pick 1.01</span></div>`; }
+  else $('scorebug').innerHTML=`<div><b>${C.season}</b><span>Season</span></div><div><b>${NEXTW?('WK '+NEXTW):'POST'}</b><span>Up next</span></div><div><b>${abbr(top)}</b><span>No. 1 seed</span></div>`;
   const kd=KTCV?new Date(KTCV.gen):new Date(S.gen);
   $('fresh').textContent=(LIVE_OK?`Live from Sleeper · results through Week ${C.lastW}`:(LIVE_ERR?`Couldn't reach Sleeper, showing saved results through Week ${C.lastW}`:`Results through Week ${C.lastW}`))+` · KeepTradeCut values from ${kd.toLocaleDateString('en-US',{month:'short',day:'numeric'})}`;
   $('foot').innerHTML=`SPDL league hub · Results live from Sleeper, dynasty values from KeepTradeCut (superflex, refreshed daily). Playoff odds and draft order simulate the rest of the season 12,000 times.`; }
+
+/* ---------------- OFFSEASON ---------------- */
+R.offseason=function(el){ const rec=SEA.rec, c=S.champ, ru=S.runner, f27=S.fut[C.season+1]||S.fut[String(C.season+1)], final=c!=null;
+  const recent=TRADES.slice(0,6);
+  el.innerHTML=`<div class="h-row"><div><div class="kicker">${C.season} is in the books</div><h2>Offseason</h2></div></div>
+  <p class="lead">${final?`<b>${esc(NAME(c))}</b> won the ${C.season} title${ru!=null?` over ${esc(NAME(ru))}`:''}. `:`The ${C.season} title game hasn't been played yet, so the draft order below is still projected. `}Everything here now points at ${C.season+1}: the rookie draft, trades and where each roster is headed.</p>
+  <div class="grid2"><div class="card"><h3 style="margin-bottom:8px">${C.season} final standings</h3><div class="tw"><table><thead><tr><th>#</th><th>Team</th><th class="r">Record</th><th class="r">PF</th><th>Finish</th></tr></thead><tbody>
+    ${STAND.map((t,i)=>`<tr class="${t===MY_TEAM?'me':''}"><td class="num muted">${i+1}</td><td>${teamCell(t)}</td><td class="r num">${rec[t].w}-${rec[t].l}${rec[t].t?'-'+rec[t].t:''}</td><td class="r num">${f0(rec[t].pf)}</td><td>${t===c?'<span class="pill p-contend">Champion</span>':t===ru?'<span class="chip">Runner-up</span>':''}</td></tr>`).join("")}</tbody></table></div></div>
+  <div class="card"><h3 style="margin-bottom:8px">${C.season+1} draft order${final?'':' (projected)'}</h3><p class="note" style="margin:0 0 8px">SPDL rules: non-playoff teams by lowest max PF, then playoff teams by how far they went. Amber chips are picks that changed hands.</p><div class="tw"><table><thead><tr><th>Pick</th><th>Original team</th><th>1st owner</th><th>2nd owner</th></tr></thead><tbody>
+    ${DORDER.map((t,i)=>{ const o1=f27?f27[1][t]:t, o2=f27?f27[2][t]:t; return `<tr class="${(o1===MY_TEAM||o2===MY_TEAM)?'me':''}"><td class="num"><b>${i+1}</b></td><td>${teamCell(t,null,true)}</td><td>${o1===t?'<span class="muted">Own</span>':`<span class="chip from">${esc(short(o1))}</span>`}</td><td>${o2===t?'<span class="muted">Own</span>':`<span class="chip from">${esc(short(o2))}</span>`}</td></tr>`; }).join("")}</tbody></table></div></div></div>
+  ${mockCard(f27)}
+  <div class="grid2"><div class="card"><h3 style="margin-bottom:8px">Dynasty rankings</h3><div class="tw"><table><thead><tr><th>#</th><th>Team</th><th>Window</th><th class="r">Value</th></tr></thead><tbody>
+    ${[...S.tv].sort((a,b)=>a.rank-b.rank).map(k=>`<tr class="${k.o===MY_TEAM?'me':''}"><td class="num muted">${k.rank}</td><td>${teamCell(k.o)}</td><td>${pillOf(windowOf(k.o))}</td><td class="r num">${f0(k.value)}</td></tr>`).join("")}</tbody></table></div><p class="note" style="margin:8px 0 0"><a href="#dynasty">Full dynasty breakdown</a> · <a href="#future">Next 4 Years</a></p></div>
+  <div class="card"><h3 style="margin-bottom:8px">Latest trades</h3>${recent.length?recent.map(t=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="note">${new Date(t[2]*1000).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</div><div>${t[3].map(sd=>`<b>${esc(short(sd[0]))}</b> <span class="muted">gets</span> ${esc(sd[2]||'—')}`).join('<br>')}</div><button class="btn" style="margin-top:6px;padding:4px 10px;font-size:13px" data-open-trade="${t[2]}">Open in ledger</button></div>`).join(""):'<div class="empty">No trades yet.</div>'}
+    <p class="note" style="margin:8px 0 0"><a href="#block">See who's on the trade block</a></p></div></div>`; };
 
 /* ---------------- THIS WEEK ---------------- */
 R.week=function(el){ const rec=SEA.rec; let html=`<div class="h-row"><div><div class="kicker">${NEXTW?`Week ${NEXTW} · ${C.season}`:'Regular season complete'}</div><h2>This Week</h2></div></div>`;

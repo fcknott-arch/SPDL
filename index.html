@@ -47,6 +47,10 @@ button,select,input,textarea{font:inherit;color:inherit}
 .brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
 .brand h1{font-size:clamp(44px,8vw,72px);font-weight:900;letter-spacing:.02em}
 .brand .sub{font-family:var(--f-display);font-weight:700;font-size:20px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.modesw{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:12px}
+.modesw span{opacity:.8;text-transform:uppercase;letter-spacing:.1em;font-size:10px;margin-right:2px}
+.modesw button{background:rgba(0,0,0,.25);color:inherit;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:3px 10px;font:inherit;font-weight:600;cursor:pointer}
+.modesw button[aria-pressed="true"]{background:var(--amber-hi);color:#1b1b1b;border-color:var(--amber-hi)}
 .scorebug{display:flex;gap:6px;align-items:stretch;font-family:var(--f-mono)}
 .scorebug div{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.14);border-radius:6px;padding:6px 10px;text-align:center}
 .scorebug b{display:block;font-size:20px;color:var(--amber-hi);font-weight:600;line-height:1.1}
@@ -215,6 +219,7 @@ details.tdet table td,details.tdet table th{font-size:13px}
     <div class="brand"><h1>SPDL</h1><span class="sub">Dynasty · Est. 2020 · Superflex since 2021</span></div>
     <div class="scorebug" id="scorebug"></div>
     <div class="auth" id="auth"></div>
+    <div class="modesw" id="modesw" role="group" aria-label="Site view"></div>
     <div class="fresh" id="fresh">Loading the latest from Sleeper…</div>
   </div>
 </header>
@@ -225,6 +230,6 @@ details.tdet table td,details.tdet table th{font-size:13px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js?v=15"></script>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
