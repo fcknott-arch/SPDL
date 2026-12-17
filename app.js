@@ -320,9 +320,17 @@ function storylines(){ const out=[], add=(tag,score,head,sub,extra)=>out.push({t
 R.home=function(el){ const off=mode()==='off', rec=SEA.rec; const stories=storylines();
   const snap=off?`<div class="card"><div class="h-row"><h3>${C.season+1} offseason</h3><a class="note" href="#offseason">Draft order and mock →</a></div><p style="margin:6px 0 0">${S.champ!=null?`<b>${esc(short(S.champ))}</b> are your ${C.season} champions.`:`The ${C.season} title hasn't been decided yet.`} ${DORDER?`<b>${esc(short((S.fut[C.season+1]||{1:[]})[1][DORDER[0]]??DORDER[0]))}</b> is on the clock at 1.01.`:''}</p></div>`
    :`<div class="card"><div class="h-row"><h3>${NEXTW?`Week ${NEXTW}`:'Playoffs'}</h3><a class="note" href="#week">Matchups and odds →</a></div><div class="tw"><table><thead><tr><th>#</th><th>Team</th><th class="r">Record</th><th class="r">Playoffs</th></tr></thead><tbody>${STAND.slice(0,10).map((o,i)=>`<tr class="${o===MY_TEAM?'me':''}"><td class="num muted">${i+1}</td><td>${teamCell(o)}</td><td class="r num">${rec[o].w}-${rec[o].l}</td><td class="r num">${BASE?pctS(BASE[o].po):''}</td></tr>`).join("")}</tbody></table></div></div>`;
-  el.innerHTML=`<div class="h-row"><div><div class="kicker">${off?`${C.season+1} offseason`:`${C.season} · ${NEXTW?'Week '+NEXTW:'Playoffs'}`}</div><h2>The Feed</h2></div></div>
+  let seen=false; try{ seen=!!localStorage.getItem('spdl_welcome'); }catch(e){}
+  const welcome=seen?'':`<div class="welcome" id="welcome"><b>Welcome to the SPDL hub.</b><ul>
+    <li><b>Home</b> is the feed: auto-written storylines from the league's real numbers. Nobody is safe.</li>
+    <li><b>Teams</b> has a scouting report for every team. Tap any team name anywhere on the site to open it.</li>
+    <li><b>Trades</b> grades every deal since 2020 and follows trade trees to what they became.</li>
+    <li><b>History</b> is the league story, old drafts and what-ifs. <b>Clubhouse</b> is pick'em, polls and the trade block: sign in with Google and claim your team.</li></ul>
+    <div><button class="btn sm" id="welcome-x">Got it</button></div></div>`;
+  el.innerHTML=`<div class="h-row"><div><div class="kicker">${off?`${C.season+1} offseason`:`${C.season} · ${NEXTW?'Week '+NEXTW:'Playoffs'}`}</div><h2>The Feed</h2></div></div>${welcome}
   <div class="feed">${stories.map(x=>`<article class="story"><div class="tag">${esc(x.tag)}</div><h4>${x.head}</h4><p>${x.sub}</p>${x.extra}</article>`).join("")}</div>
-  ${snap}`; };
+  ${snap}`;
+  const wx=$('welcome-x'); if(wx) wx.onclick=()=>{ try{ localStorage.setItem('spdl_welcome','1'); }catch(e){} const w=$('welcome'); if(w) w.remove(); }; };
 
 /* ---------------- LEDGER: trade trees, roster origins, draft results ---------------- */
 let LEDGER=null, LX=null;
