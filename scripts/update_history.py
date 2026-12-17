@@ -34,6 +34,17 @@ def norm(s):
 def trade_names():
     d = json.loads((OUT / "static.json").read_text())
     names, picks = set(), set()
+    # every player who has moved in any Sleeper trade (from the nightly ledger), not just the saved trade list
+    try:
+        L = json.loads((OUT / "ledger.json").read_text())
+        for t in L["trades"]:
+            for side in t[2]:
+                for a in side[1]:
+                    pid = L["pickPlayer"].get(a) if a.startswith("k:") else (a[2:] if a.startswith("p:") else None)
+                    if pid and pid in L["names"]:
+                        names.add(L["names"][pid][0])
+    except Exception as e:
+        print("ledger names skipped:", e)
     for t in d["trades"]:
         for s in t[3]:
             for it in (s[2] or "").split("; "):
@@ -57,8 +68,11 @@ def slug_index():
     if m:
         raw = m.group(1)
         for p in json.loads(htmllib.unescape(raw) if raw.lstrip().startswith("&") else raw):
-            if p.get("slug"):
-                idx[norm(p["playerName"])] = p["slug"]
+            slug = p.get("slug")
+            if not slug and p.get("playerID"):
+                slug = re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", p["playerName"].lower())).strip("-") + "-" + str(p["playerID"])
+            if slug:
+                idx[norm(p["playerName"])] = slug
     return idx
 
 def weekly(series):
