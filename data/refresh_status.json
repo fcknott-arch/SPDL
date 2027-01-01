@@ -1,37 +1,37 @@
 {
- "gen": "2026-12-31T17:53:49.343320+00:00",
+ "gen": "2027-01-01T18:12:00.011261+00:00",
  "players": "ok",
  "ktc": "ok",
  "ktc_count": [
-  461,
+  462,
   36
  ],
  "ktc_top": [
   [
-   "Jaxon Smith-Njigba",
-   "WR",
-   "SEA",
-   24.8,
-   9999,
-   9999,
-   "jaxon-smith-njigba-1437"
-  ],
-  [
    "Jahmyr Gibbs",
    "RB",
    "DET",
-   24.7,
+   24.8,
    9997,
-   9995,
+   9997,
    "jahmyr-gibbs-1415"
+  ],
+  [
+   "Jaxon Smith-Njigba",
+   "WR",
+   "SEA",
+   24.9,
+   9997,
+   9999,
+   "jaxon-smith-njigba-1437"
   ],
   [
    "Josh Allen",
    "QB",
    "BUF",
    30.6,
-   9520,
-   7642,
+   9516,
+   7652,
    "josh-allen-365"
   ]
  ]
